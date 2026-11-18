@@ -122,9 +122,11 @@ var (
 		"domain_events": true, "command_receipts": true, "command_receipt_matters": true,
 		"security_audit_events": true,
 	}
-	// Mail capture envelopes (migration 0019) are append-only capture aids tied to immutable
-	// document versions: the envelope is written once by the intake receipt, never updated.
-	b1ReadAppendTables = map[string]bool{"mail_messages": true}
+	// Mail capture envelopes (migration 0019) and form-automation template registry rows
+	// (migration 0020) are append-only capture aids: an envelope is written once by the intake
+	// receipt and never updated; a newer official template file is a new registry row, and the
+	// newest one of a family is that family's current template.
+	b1ReadAppendTables = map[string]bool{"mail_messages": true, "form_templates": true}
 	// Replace-on-save tables: the only product tables whose contracts DELETE (rebuild row sets).
 	// RLF-04: a saved view is a private row its owner may remove; DELETE is part of its
 	// discovered contract (DeleteSavedView), granted on that table only.

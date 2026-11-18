@@ -43,7 +43,7 @@ func newW6SUT(t *testing.T) w6SUT {
 	ws := service.NewWorkspaceService(store, w6RecordIDs{}, discardLogger(), matter.KeyAgePolicy{})
 	msvc := service.NewMatterService(store, w6RecordIDs{}, discardLogger(), matter.KeyAgePolicy{})
 	work := service.NewWorkService(store, w6RecordIDs{}, discardLogger(), matter.KeyAgePolicy{})
-	svc := service.NewDataOpsService(store, w6RecordIDs{}, sheet.Codec{}, discardLogger())
+	svc := service.NewDataOpsService(store, w6RecordIDs{}, sheet.Codec{})
 	return w6SUT{svc: svc, work: work, ws: ws, msvc: msvc, store: store, world: world}
 }
 

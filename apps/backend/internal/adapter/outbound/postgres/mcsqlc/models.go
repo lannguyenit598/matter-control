@@ -279,6 +279,32 @@ type FilingSubmission struct {
 	RecordedAt   time.Time
 }
 
+type FormDataRecord struct {
+	ID         string
+	MatterID   string
+	FormCode   string
+	Fields     []byte
+	RecordedBy string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	Revision   int64
+}
+
+type FormTemplate struct {
+	ID                  string
+	WorkspaceID         string
+	FormCode            string
+	Title               string
+	Filename            string
+	GoverningInstrument string
+	MediaType           string
+	Content             []byte
+	Sha256              string
+	RequiredFields      []byte
+	CreatedBy           string
+	CreatedAt           time.Time
+}
+
 type GraphNode struct {
 	ID       string
 	MatterID string

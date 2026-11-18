@@ -29,7 +29,7 @@ type DataOpsService struct {
 	expandCap int64
 }
 
-func NewDataOpsService(store port.WorkspaceStore, ids port.RecordIDGenerator, codec port.SheetCodec, logger any) *DataOpsService {
+func NewDataOpsService(store port.WorkspaceStore, ids port.RecordIDGenerator, codec port.SheetCodec) *DataOpsService {
 	return &DataOpsService{store: store, ids: ids, codec: codec, maxRows: 5000, maxCells: 10000, maxBytes: 8 << 20, expandCap: 3}
 }
 

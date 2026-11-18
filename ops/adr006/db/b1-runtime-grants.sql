@@ -28,6 +28,11 @@ GRANT SELECT, INSERT ON mcapp.security_audit_events TO mc_runtime;
 -- receipt and never updated or deleted; the raw bytes live on the immutable document version.
 GRANT SELECT, INSERT ON mcapp.mail_messages TO mc_runtime;
 
+-- Append-only registry row (migration 0020): a registered official form template is written
+-- once by the OWNER upload receipt and never updated; a newer file for the same form family is
+-- a new row and the newest one of a family is that family's current template.
+GRANT SELECT, INSERT ON mcapp.form_templates TO mc_runtime;
+
 -- Replace-on-save tables: the only product tables whose contracts DELETE (rebuild row sets).
 GRANT SELECT, INSERT, UPDATE, DELETE ON mcapp.context_links TO mc_runtime;
 
@@ -57,6 +62,8 @@ GRANT SELECT, INSERT, UPDATE ON mcapp.documents TO mc_runtime;
 GRANT SELECT, INSERT, UPDATE ON mcapp.evidence TO mc_runtime;
 
 GRANT SELECT, INSERT, UPDATE ON mcapp.evidence_claims TO mc_runtime;
+
+GRANT SELECT, INSERT, UPDATE ON mcapp.form_data_records TO mc_runtime;
 
 GRANT SELECT, INSERT, UPDATE ON mcapp.guidance_documents TO mc_runtime;
 

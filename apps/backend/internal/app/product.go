@@ -173,6 +173,8 @@ type productServices struct {
 	Guidances     port.GuidanceService
 	Notifications port.NotificationService
 	Mail          port.MailService
+	Forms         port.FormService
+	Metrics       port.MetricsService
 	DataOps       port.DataOpsService
 }
 
@@ -209,17 +211,19 @@ func newProductServices(store *postgres.MatterStore, objects port.ObjectStore, l
 		Guidances:     service.NewGuidanceService(work),
 		Notifications: service.NewNotificationService(work, evidence, store, system.Clock{}),
 		Mail:          service.NewMailService(work, objects, ids),
+		Forms:         service.NewFormService(store, work, objects, ids),
+		Metrics:       service.NewMetricsService(store),
 		Workspaces:    service.NewWorkspaceService(store, ids, logger, matter.KeyAgePolicy{}),
 		Matters:       service.NewMatterService(store, ids, logger, matter.KeyAgePolicy{}),
 		Work:          work,
-		DataOps:       service.NewDataOpsService(store, ids, sheet.Codec{}, logger),
+		DataOps:       service.NewDataOpsService(store, ids, sheet.Codec{}),
 	}
 }
 
 // newProductHTTPServer mirrors newHTTPServer's lifecycle: synchronous listen, serve in the
 // background, drain on stop, cancel request contexts before the pool closes.
 func newProductHTTPServer(lc fx.Lifecycle, cfg config.ProductConfig, logger *slog.Logger, opts ProductOptions,
-	ws port.WorkspaceService, ms port.MatterService, work port.WorkService, evidence port.EvidenceService, filings port.FilingService, control port.ControlService, dataOps port.DataOpsService, review port.ReviewService, savedViews port.SavedViewService, playbooks port.PlaybookService, termSheets port.TermSheetService, intakes port.IntakeService, guidances port.GuidanceService, notifications port.NotificationService, mail port.MailService, verifier port.TokenVerifier, ids port.IdentityResolver, pool *pgxpool.Pool, failed fatal,
+	ws port.WorkspaceService, ms port.MatterService, work port.WorkService, evidence port.EvidenceService, filings port.FilingService, control port.ControlService, dataOps port.DataOpsService, review port.ReviewService, savedViews port.SavedViewService, playbooks port.PlaybookService, termSheets port.TermSheetService, intakes port.IntakeService, guidances port.GuidanceService, notifications port.NotificationService, mail port.MailService, forms port.FormService, metrics port.MetricsService, verifier port.TokenVerifier, ids port.IdentityResolver, pool *pgxpool.Pool, failed fatal,
 ) *http.Server {
 	var draining atomic.Bool
 	searchCursors := productapi.NewSearchCursors(cfg.SearchCursorKey, time.Now)
@@ -228,7 +232,7 @@ func newProductHTTPServer(lc fx.Lifecycle, cfg config.ProductConfig, logger *slo
 	}
 	e := productapi.NewServer(productapi.Deps{
 		Search:     service.NewSearchService(postgres.NewMatterStore(pool), searchCursors, logger),
-		Workspaces: ws, Matters: ms, Work: work, Evidence: evidence, Filings: filings, Control: control, Review: review, SavedViews: savedViews, Playbooks: playbooks, TermSheets: termSheets, Intakes: intakes, Guidances: guidances, Notifications: notifications, Mail: mail, DataOps: dataOps, DataOpsCodec: sheet.Codec{}, MaxUploadBytes: cfg.MaxUploadBytes, Verifier: verifier, Identities: ids, Logger: logger,
+		Workspaces: ws, Matters: ms, Work: work, Evidence: evidence, Filings: filings, Control: control, Review: review, SavedViews: savedViews, Playbooks: playbooks, TermSheets: termSheets, Intakes: intakes, Guidances: guidances, Notifications: notifications, Mail: mail, Forms: forms, Metrics: metrics, DataOps: dataOps, DataOpsCodec: sheet.Codec{}, MaxUploadBytes: cfg.MaxUploadBytes, Verifier: verifier, Identities: ids, Logger: logger,
 		Ready:                readiness(&draining, pool.Ping),
 		RequestTimeout:       cfg.RequestTimeout,
 		TransferTimeout:      cfg.TransferTimeout,

@@ -141,7 +141,7 @@ func readbackRestore(t *testing.T, dsn, objectDir, outPath string) {
 	ev := service.NewEvidenceService(work, objs)
 	fil := service.NewFilingService(work)
 	ctl := service.NewControlService(work)
-	data := service.NewDataOpsService(store, ids, sheet.Codec{}, logger)
+	data := service.NewDataOpsService(store, ids, sheet.Codec{})
 
 	type row struct{ matterID, owner string }
 	var matters []row

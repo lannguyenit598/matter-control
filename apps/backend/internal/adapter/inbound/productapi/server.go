@@ -31,6 +31,7 @@ const (
 	uploadRoute          = "/matters/:id/documents/:docId/versions"
 	termSheetImportRoute = "/matters/:id/term-lines/import"
 	mailIntakeRoute      = "/matters/:id/mail-intake"
+	formTemplatesRoute   = "/workspaces/:id/form-templates"
 )
 
 // Deps are the inbound ports and identity collaborators the adapter needs.
@@ -50,6 +51,8 @@ type Deps struct {
 	Guidances            port.GuidanceService
 	Notifications        port.NotificationService
 	Mail                 port.MailService
+	Forms                port.FormService
+	Metrics              port.MetricsService
 	DataOps              port.DataOpsService
 	DataOpsCodec         port.SheetCodec
 	Verifier             port.TokenVerifier
@@ -104,7 +107,7 @@ func NewServer(d Deps) *echo.Echo {
 				return false
 			}
 			return c.Path() == apiPrefix+uploadRoute || c.Path() == apiPrefix+termSheetImportRoute ||
-				c.Path() == apiPrefix+mailIntakeRoute ||
+				c.Path() == apiPrefix+mailIntakeRoute || c.Path() == apiPrefix+formTemplatesRoute ||
 				c.Path() == apiPrefix+"/matters/:id/import/preview" ||
 				c.Path() == apiPrefix+"/matters/:id/import/commit"
 		},
@@ -153,6 +156,13 @@ func NewServer(d Deps) *echo.Echo {
 	v1.POST("/me/notifications/seen", s.markNotificationsSeen)
 	v1.GET("/matters/:id/mail", s.listMail)
 	v1.POST(mailIntakeRoute, s.mailIntake)
+	v1.POST(formTemplatesRoute, s.createFormTemplate)
+	v1.GET(formTemplatesRoute, s.listFormTemplates)
+	v1.GET(formTemplateContentRoute, s.formTemplateContent)
+	v1.GET("/matters/:id/form-data", s.getFormData)
+	v1.POST("/matters/:id/form-data", s.createFormData)
+	v1.PATCH("/matters/:id/form-data", s.patchFormData)
+	v1.POST("/matters/:id/form-renders", s.renderForm)
 	v1.GET("/matters", s.discoverMatters)
 	v1.GET("/workspaces/:id/playbooks", s.listPlaybooks)
 	v1.POST("/workspaces/:id/playbooks", s.createPlaybook)
@@ -168,6 +178,7 @@ func NewServer(d Deps) *echo.Echo {
 	v1.GET("/matters/:id/playbook-applications/preview", s.previewPlaybookApplication)
 	v1.POST("/matters/:id/playbook-applications", s.applyPlaybook)
 	v1.GET("/matters/:id/playbook-instances", s.listPlaybookInstances)
+	v1.GET("/workspaces/:id/metrics", s.workspaceMetrics)
 	v1.GET("/matters/:id/intake", s.listIntake)
 	v1.POST("/matters/:id/intake", s.createIntake)
 	v1.GET("/matters/:id/intake/:intakeId", s.getIntake)
@@ -255,13 +266,13 @@ func transferRequest(c *echo.Context) bool {
 	case http.MethodPost:
 		switch c.Path() {
 		case apiPrefix + uploadRoute, apiPrefix + termSheetImportRoute, apiPrefix + mailIntakeRoute,
-			apiPrefix + "/matters/:id/import/preview", apiPrefix + "/matters/:id/import/commit",
-			apiPrefix + "/matters/:id/bulk/commit":
+			apiPrefix + formTemplatesRoute, apiPrefix + "/matters/:id/import/preview",
+			apiPrefix + "/matters/:id/import/commit", apiPrefix + "/matters/:id/bulk/commit":
 			return true
 		}
 	case http.MethodGet:
 		switch c.Path() {
-		case apiPrefix + "/matters/:id/documents/:docId/versions/:versionId/content", apiPrefix + "/matters/:id/export":
+		case apiPrefix + "/matters/:id/documents/:docId/versions/:versionId/content", apiPrefix + formTemplateContentRoute, apiPrefix + "/matters/:id/export":
 			return true
 		}
 	}

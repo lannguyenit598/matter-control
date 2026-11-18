@@ -1437,19 +1437,3 @@ func (s *WorkService) matterDeny(ctx context.Context, tx port.MatterTx, tCmd tim
 	}
 	return err
 }
-
-// Reevaluate recomputes the derived dependency state of the whole matter after an input
-// changed outside a W2 command (for example a verification decision). Causal events are
-// written only for items whose derived state actually changed: a refresh that changes nothing
-// writes nothing.
-func (s *WorkService) Reevaluate(ctx context.Context, actorID, matterID string) error {
-	return s.execute(ctx, actorID, matterID, "REEVALUATE_DEPENDENCIES", policy.DecideCreateRequirement, func(env *workEnv) error {
-		stored, g, err := s.loadGraphs(ctx, env)
-		if err != nil {
-			return err
-		}
-		updated := cloneGraph(g)
-		applyDerived(&updated, env.tCmd)
-		return s.persist(ctx, env, stored, updated, "", 0)
-	})
-}

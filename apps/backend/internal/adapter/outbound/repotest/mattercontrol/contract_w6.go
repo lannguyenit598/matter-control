@@ -73,7 +73,7 @@ func newW6Env(t *testing.T, newBundle Factory, codec port.SheetCodec) *w6Env {
 	if !ok {
 		t.Fatal("store does not implement port.WorkspaceStore")
 	}
-	return &w6Env{w2Env: e, codec: codec, data: service.NewDataOpsService(ws, kitIDs{}, codec, discardLogger())}
+	return &w6Env{w2Env: e, codec: codec, data: service.NewDataOpsService(ws, kitIDs{}, codec)}
 }
 
 // importOf runs ImportCommit with a fresh per-row key for each row key in the file.
@@ -352,7 +352,7 @@ func SuiteW6(t *testing.T, newBundle Factory, codec port.SheetCodec) {
 
 	t.Run("import parser storage errors propagate without becoming empty success or validation", func(t *testing.T) {
 		e := newW6Env(t, newBundle, codec)
-		e.data = service.NewDataOpsService(importLookupFailure{e.b.Store.(port.WorkspaceStore), e.viewer}, kitIDs{}, codec, discardLogger())
+		e.data = service.NewDataOpsService(importLookupFailure{e.b.Store.(port.WorkspaceStore), e.viewer}, kitIDs{}, codec)
 		content := []byte("rowkey,kind,title,internalowner\nR1,ACTION,T," + e.viewer.String() + "\n")
 		before := e.b.World.Counts()
 		_, err := e.data.ImportPreview(e.ctx, port.ImportPreviewCmd{ActorID: e.editor.String(), MatterID: e.m.String(), SourceName: "bad", Format: "csv", Content: content})
@@ -661,7 +661,7 @@ func SuiteW6(t *testing.T, newBundle Factory, codec port.SheetCodec) {
 					t.Fatalf("revoke: %v", err)
 				}
 			}
-		}}, kitIDs{}, e.codec, discardLogger())
+		}}, kitIDs{}, e.codec)
 		res, err := e.importOf(e.editor, "revoked.csv", graphCSV, nil)
 		if err != nil {
 			t.Fatal(err)

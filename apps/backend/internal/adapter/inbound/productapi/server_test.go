@@ -92,9 +92,11 @@ func newEnvSized(t *testing.T, maxUpload int64, localDirectory ...bool) *env {
 		Playbooks:            service.NewPlaybookService(store, service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{}), ids),
 		Intakes:              service.NewIntakeService(service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{})),
 		Guidances:            service.NewGuidanceService(service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{})),
-		DataOps:              service.NewDataOpsService(store, ids, sheet.Codec{}, logger),
+		DataOps:              service.NewDataOpsService(store, ids, sheet.Codec{}),
 		DataOpsCodec:         sheet.Codec{},
 		TermSheets:           service.NewTermSheetService(service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{}), sheet.Codec{}),
+		Forms:                service.NewFormService(store, service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{}), e.objs, ids),
+		Metrics:              service.NewMetricsService(store),
 		MaxUploadBytes:       maxUpload,
 		Verifier:             e.verifier, Identities: res, Logger: logger,
 	})

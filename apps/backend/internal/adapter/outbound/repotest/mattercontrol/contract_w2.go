@@ -486,10 +486,6 @@ func SuiteW2(t *testing.T, newBundle Factory) {
 		if changes != 2 { // BLOCKED at the first edge, READY now
 			t.Fatalf("causal history of the derived changes: %d", changes)
 		}
-		before := len(e.events())
-		if err := e.work.Reevaluate(e.ctx, e.editor.String(), e.m.String()); err != nil || len(e.events()) != before {
-			t.Fatalf("a refresh that changes nothing writes nothing: %v", err)
-		}
 
 		// AC-124: reopening R re-blocks T (and what depends on T) without erasing completions.
 		t2 := e.mustTransition(e.owner, tgt.ID, "COMPLETED", func(c *port.TransitionExecutionCmd) {

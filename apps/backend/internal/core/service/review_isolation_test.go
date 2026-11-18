@@ -36,7 +36,7 @@ func TestBriefStillReconstructsAfterReviewEvents(t *testing.T) {
 			last = r.RecordedAt
 		}
 	}
-	brief := service.NewDataOpsService(s.store, w6RecordIDs{}, sheet.Codec{}, discardLogger())
+	brief := service.NewDataOpsService(s.store, w6RecordIDs{}, sheet.Codec{})
 	res, err := brief.Brief(ctx, port.BriefQuery{ActorID: w1TestActorOwner.String(), MatterID: w1Matter.String(), T1: fixtureBase, T2: last})
 	if err != nil {
 		t.Fatalf("a Brief must still reconstruct with review events in the history: %v", err)

@@ -121,6 +121,11 @@ type Store struct {
 	intakeRecords map[matter.IntakeID]matter.IntakeRecord
 	guidanceDocs  map[matter.GuidanceDocumentID]matter.GuidanceDocument
 	guidanceRevs  map[matter.GuidanceRevisionID]matter.GuidanceRevision
+	// MC-ZCODE-FORM-AUTOMATION-20261111: the workspace form-template registry (bytes carried
+	// separately, like the postgres row) and the matter's typed form-data records.
+	formTemplates     map[matter.FormTemplateID]matter.FormTemplate
+	formTemplateBytes map[matter.FormTemplateID][]byte
+	formDataRecords   map[matter.FormDataRecordID]matter.FormDataRecord
 
 	reviewGrids        map[string]matter.ReviewGrid
 	reviewAnswers      []matter.ReviewAnswer
@@ -174,37 +179,40 @@ type (
 // NewMemoryStore returns an empty Store using the given clock (deterministic tests).
 func NewMemoryStore(clock func() time.Time) *Store {
 	return &Store{
-		matters:       map[matter.MatterID]*matter.MatterHeader{},
-		wsHeaders:     map[matter.WorkspaceID]matter.Workspace{},
-		wsMemberships: map[wsKey]matter.WorkspaceMembership{},
-		mMemberships:  map[mmKey]matter.MatterMembership{},
-		nodes:         map[matter.NodeID]matter.Node{},
-		requirements:  map[matter.RequirementID]matter.WorkItem{},
-		actions:       map[matter.NodeID]matter.WorkItem{},
-		edges:         map[string]matter.Edge{},
-		workstreams:   map[matter.WorkstreamID]matter.Workstream{},
-		parties:       map[matter.PartyID]matter.Party{},
-		milestones:    map[matter.MilestoneID]matter.Milestone{},
-		documents:     map[matter.DocumentID]matter.Document{},
-		versions:      map[matter.VersionID]matter.DocumentVersion{},
-		criteria:      map[matter.CriterionID]matter.Criterion{},
-		evidence:      map[matter.EvidenceID]matter.Evidence{},
-		claims:        map[matter.ClaimID]matter.Claim{},
-		assessments:   map[matter.AssessmentID]matter.Assessment{},
-		disputes:      map[matter.DisputeID]matter.Dispute{},
-		verifiers:     map[mmKey]bool{},
-		filings:       map[matter.NodeID]matter.Filing{},
-		contexts:      map[string]matter.ContextRecord{},
-		savedViews:    map[matter.MatterID]map[matter.SavedViewID]matter.SavedView{},
-		playbooks:     map[matter.PlaybookID]matter.Playbook{},
-		playbookRevs:  map[matter.PlaybookRevisionID]matter.PlaybookRevision{},
-		intakeRecords: map[matter.IntakeID]matter.IntakeRecord{},
-		guidanceDocs:  map[matter.GuidanceDocumentID]matter.GuidanceDocument{},
-		guidanceRevs:  map[matter.GuidanceRevisionID]matter.GuidanceRevision{},
-		reviewGrids:   map[string]matter.ReviewGrid{},
-		receipts:      map[receiptKey]matter.Receipt{},
-		importSources: map[importSourceKey]matter.ImportSource{},
-		clock:         clock,
+		matters:           map[matter.MatterID]*matter.MatterHeader{},
+		wsHeaders:         map[matter.WorkspaceID]matter.Workspace{},
+		wsMemberships:     map[wsKey]matter.WorkspaceMembership{},
+		mMemberships:      map[mmKey]matter.MatterMembership{},
+		nodes:             map[matter.NodeID]matter.Node{},
+		requirements:      map[matter.RequirementID]matter.WorkItem{},
+		actions:           map[matter.NodeID]matter.WorkItem{},
+		edges:             map[string]matter.Edge{},
+		workstreams:       map[matter.WorkstreamID]matter.Workstream{},
+		parties:           map[matter.PartyID]matter.Party{},
+		milestones:        map[matter.MilestoneID]matter.Milestone{},
+		documents:         map[matter.DocumentID]matter.Document{},
+		versions:          map[matter.VersionID]matter.DocumentVersion{},
+		criteria:          map[matter.CriterionID]matter.Criterion{},
+		evidence:          map[matter.EvidenceID]matter.Evidence{},
+		claims:            map[matter.ClaimID]matter.Claim{},
+		assessments:       map[matter.AssessmentID]matter.Assessment{},
+		disputes:          map[matter.DisputeID]matter.Dispute{},
+		verifiers:         map[mmKey]bool{},
+		filings:           map[matter.NodeID]matter.Filing{},
+		contexts:          map[string]matter.ContextRecord{},
+		savedViews:        map[matter.MatterID]map[matter.SavedViewID]matter.SavedView{},
+		playbooks:         map[matter.PlaybookID]matter.Playbook{},
+		playbookRevs:      map[matter.PlaybookRevisionID]matter.PlaybookRevision{},
+		intakeRecords:     map[matter.IntakeID]matter.IntakeRecord{},
+		guidanceDocs:      map[matter.GuidanceDocumentID]matter.GuidanceDocument{},
+		guidanceRevs:      map[matter.GuidanceRevisionID]matter.GuidanceRevision{},
+		formTemplates:     map[matter.FormTemplateID]matter.FormTemplate{},
+		formTemplateBytes: map[matter.FormTemplateID][]byte{},
+		formDataRecords:   map[matter.FormDataRecordID]matter.FormDataRecord{},
+		reviewGrids:       map[string]matter.ReviewGrid{},
+		receipts:          map[receiptKey]matter.Receipt{},
+		importSources:     map[importSourceKey]matter.ImportSource{},
+		clock:             clock,
 	}
 }
 
@@ -297,6 +305,9 @@ func (s *Store) snapshot() *Store {
 	cp.intakeRecords = copyMap(s.intakeRecords)
 	cp.guidanceDocs = copyMap(s.guidanceDocs)
 	cp.guidanceRevs = copyMap(s.guidanceRevs)
+	cp.formTemplates = copyMap(s.formTemplates)
+	cp.formTemplateBytes = copyMap(s.formTemplateBytes)
+	cp.formDataRecords = copyMap(s.formDataRecords)
 	cp.savedViews = make(map[matter.MatterID]map[matter.SavedViewID]matter.SavedView, len(s.savedViews))
 	for m, views := range s.savedViews {
 		inner := make(map[matter.SavedViewID]matter.SavedView, len(views))
@@ -406,6 +417,7 @@ func (s *Store) adopt(work *Store) {
 	s.playbooks, s.playbookRevs, s.playbookInstances = work.playbooks, work.playbookRevs, work.playbookInstances
 	s.termLines = work.termLines
 	s.intakeRecords, s.guidanceDocs, s.guidanceRevs = work.intakeRecords, work.guidanceDocs, work.guidanceRevs
+	s.formTemplates, s.formTemplateBytes, s.formDataRecords = work.formTemplates, work.formTemplateBytes, work.formDataRecords
 	s.reviewGrids, s.reviewAnswers, s.reviewQuestionRevs = work.reviewGrids, work.reviewAnswers, work.reviewQuestionRevs
 	s.events = work.events
 	s.records = work.records
