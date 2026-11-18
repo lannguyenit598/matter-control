@@ -7,6 +7,8 @@ import { Suspense } from 'react'
 import { Skeleton } from '@/components/atoms/skeleton'
 import { PageHeader } from '@/components/molecules/page-header'
 import { ReadFailure } from '@/components/organisms/read-failure'
+import { FormTemplatesPanel } from '@/features/form-templates/components/form-templates-panel'
+import { formTemplateRepository } from '@/features/form-templates/repository'
 import { CreateMatterForm } from '@/features/matters/components/create-matter-form'
 import { MatterList } from '@/features/matters/components/matter-list'
 import { matterRepository } from '@/features/matters/repository'
@@ -45,11 +47,13 @@ async function Workspace({ params }: Pick<PageProps<'/workspaces/[workspaceId]'>
   if (!(await getSession()))
     return <ReadFailure kind="sign-in" retryHref={here} heading={fallbackHeading} />
   const read = await attempt(async () => {
-    const [{ workspace, etag }, matters, playbooks] = await Promise.all([
+    const [{ workspace, etag }, matters, playbooks, templates] = await Promise.all([
       workspaceRepository.get(workspaceId),
       matterRepository.listInWorkspace(workspaceId),
       // Playbook reads fail only for non-members; members always see the panel shell.
       attempt(() => playbookRepository.list(workspaceId)).catch(() => null),
+      // Same for the form-template registry: a read failure never takes the page down.
+      attempt(() => formTemplateRepository.list(workspaceId)).catch(() => null),
     ])
     // Membership administration is OWNER-only. The API refuses everyone else (403), and that
     // refusal is the signal: nothing here is inferred from IdP roles or cached rights.
@@ -57,7 +61,7 @@ async function Workspace({ params }: Pick<PageProps<'/workspaces/[workspaceId]'>
       if (error instanceof McError && error.code === 'forbidden') return null
       throw error
     })
-    return { workspace, etag, matters, members, playbooks }
+    return { workspace, etag, matters, members, playbooks, templates }
   })
   if (!read.ok)
     return (
@@ -68,7 +72,7 @@ async function Workspace({ params }: Pick<PageProps<'/workspaces/[workspaceId]'>
         heading={fallbackHeading}
       />
     )
-  const { workspace, etag, matters, members, playbooks } = read.value
+  const { workspace, etag, matters, members, playbooks, templates } = read.value
   // The members read is OWNER-only; its success is the authorization signal.
   const isOwner = members !== null && etag !== null
   return (
@@ -105,6 +109,19 @@ async function Workspace({ params }: Pick<PageProps<'/workspaces/[workspaceId]'>
             workspaceId={workspaceId}
             wsEtag={etag}
             playbooks={playbooks && playbooks.ok ? playbooks.value.items : []}
+          />
+        </Disclosure>
+      )}
+      {isOwner && (
+        <Disclosure
+          id="form-templates"
+          title={
+            <LocalizedText en="Form templates (business registration)" vi="Biểu mẫu (hồ sơ ĐKDN)" />
+          }
+        >
+          <FormTemplatesPanel
+            workspaceId={workspaceId}
+            items={templates && templates.ok ? templates.value.items : []}
           />
         </Disclosure>
       )}

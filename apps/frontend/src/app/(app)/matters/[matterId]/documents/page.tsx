@@ -6,6 +6,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/atoms/skeleton'
 import { PageHeader } from '@/components/molecules/page-header'
 import { ReadFailure } from '@/components/organisms/read-failure'
+import { FormDataPanel } from '@/features/form-data/components/form-data-panel'
+import { formRepository } from '@/features/form-data/repository'
+import { formTemplateRepository } from '@/features/form-templates/repository'
 import { mailRepository } from '@/features/mail/repository'
 import { MailPanel } from '@/features/mail/components/mail-panel'
 import { matterRepository } from '@/features/matters/repository'
@@ -42,6 +45,13 @@ async function Documents({ params }: Pick<PageProps<'/matters/[matterId]/documen
   if (!read.ok) return <ReadFailure kind={read.kind} retryHref={here} subject="matter" />
   const { matter, docs } = read.value
   const mailRead = await mail
+  // The registration-form card reads on its own attempt (an outage there must not take the
+  // documents page down). The templates read powers only its render section and may be absent —
+  // a matter member without workspace read still sees and edits the data fields.
+  const [formRead, templatesRead] = await Promise.all([
+    attempt(() => formRepository.get(matterId)),
+    attempt(() => formTemplateRepository.list(matter.workspaceId)),
+  ])
   const canEdit = matter.callerRole === 'OWNER' || matter.callerRole === 'EDITOR'
   return (
     <div className="flex flex-col gap-6">
@@ -106,6 +116,33 @@ async function Documents({ params }: Pick<PageProps<'/matters/[matterId]/documen
           </CardHeader>
           <CardContent>
             <MailPanel matterId={matterId} items={mailRead.value.items} />
+          </CardContent>
+        </Card>
+      )}
+      {formRead.ok && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <LocalizedText
+                en="Registration form data (ĐKDN)"
+                vi="Dữ liệu biểu mẫu đăng ký doanh nghiệp (ĐKDN)"
+              />
+            </CardTitle>
+            <CardDescription>
+              <LocalizedText
+                en="The matter's typed data for the registration form. Filling an official template reads exactly this saved data — nothing is inferred."
+                vi="Dữ liệu có cấu trúc của hồ sơ cho biểu mẫu đăng ký. Việc điền biểu mẫu chính thức đọc đúng dữ liệu đã lưu này — không suy đoán gì thêm."
+              />
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <FormDataPanel
+              key={formRead.value?.etag ?? 'empty'}
+              matterId={matterId}
+              record={formRead.value}
+              templates={templatesRead.ok ? templatesRead.value.items : []}
+              canEdit={canEdit}
+            />
           </CardContent>
         </Card>
       )}

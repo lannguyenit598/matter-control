@@ -4,7 +4,6 @@ import { Building2, FolderClosed, ListTodo } from 'lucide-react'
 import { Skeleton } from '@/components/atoms/skeleton'
 import { Button } from '@/components/atoms/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/atoms/card'
-import { DataTable } from '@/components/organisms/data-table'
 import { PageHeader } from '@/components/molecules/page-header'
 import { ThemeToggle } from '@/components/molecules/theme-toggle'
 import { AppHeader } from '@/components/organisms/app-header'
@@ -74,29 +73,7 @@ export const LiquidWorkbench: Story = {
             </Card>
           ))}
         </div>
-        <DataTable
-          caption="Synthetic matter records"
-          getRowKey={(row) => row.title}
-          rows={[
-            { title: 'Board approval', owner: 'Linh Nguyen', status: 'Awaiting proof' },
-            { title: 'Share transfer agreement', owner: 'Mai Tran', status: 'In progress' },
-            { title: 'Authority submission', owner: 'An Le', status: 'Ready' },
-          ]}
-          columns={[
-            { id: 'title', header: 'Record', cell: (row) => row.title },
-            { id: 'owner', header: 'Owner', cell: (row) => row.owner },
-            { id: 'status', header: 'Status', cell: (row) => row.status },
-            {
-              id: 'action',
-              header: 'Action',
-              cell: () => (
-                <Button variant="outline" size="sm">
-                  Open record
-                </Button>
-              ),
-            },
-          ]}
-        />
+        <Skeleton className="h-64" />
         {/* W2 (UX-B-01): close the canvas with the workbench's secondary bands so the fixture
             stops reading as a half-empty screen (taste-inspect hero-void 40%). */}
         <div className="grid gap-4 lg:grid-cols-2">

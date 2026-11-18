@@ -2,7 +2,7 @@
 
 Goal: a `/products` page that shows a product list (with search), and lets you create and delete products. It first runs on demo data, then gets connected to a REST API.
 
-Keep `src/features/tasks/` open next to it for comparison. Every step below follows that exact pattern. For the process around the code (feature brief, review points, AI agent prompts per phase), see [feature-development-playbook.md](feature-development-playbook.md).
+Keep `src/features/form-data/` open next to it for comparison (a shipped vertical with the same file layout). Every step below follows that exact pattern. For the process around the code (feature brief, review points, AI agent prompts per phase), see [feature-development-playbook.md](feature-development-playbook.md).
 
 ```text
 src/features/products/
@@ -280,7 +280,7 @@ export function ProductTable({ products }: { products: Product[] }) {
 
 ### `components/product-form-dialog.tsx` (Client Component)
 
-Copy the structure from `features/tasks/components/task-form.tsx` (native `<form>` + `productFormSchema` on submit) and `task-form-dialog.tsx`. There are two differences:
+Copy the structure from `features/form-data/components/form-data-panel.tsx` (native `<form>` + schema-validated submit through a Server Action). There are two differences:
 
 - Numeric fields are `<input type="number">`; the schema turns their string value into a number (step 1), on the client and again in the Server Action.
 - `onSubmit={(values) => createProductAction(values)}`, with `values` typed as `ProductFormInput`.
@@ -357,15 +357,15 @@ import { Package } from 'lucide-react'
 
 ## Step 8: Tests
 
-| File                                                         | What to test                                                                                                                                                                                                   |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `features/products/schemas.test.ts`                          | Malformed SKU is rejected; negative price is rejected                                                                                                                                                          |
-| `features/products/services/demo-product-repository.test.ts` | Search, create, remove, NOT_FOUND. Use `createDemoProductRepository([...])` so each test has its own data.                                                                                                     |
-| `features/products/actions.test.ts`                          | `vi.mock('./services/product-repository')`, `vi.mock('next/cache')` and mock `requireSession` (see `features/tasks/actions.test.ts`); when not signed in or the input is invalid, the repository is not called |
-| `features/products/components/product-form.test.tsx`         | Validation errors are shown (empty or negative price); a valid submit calls `onSubmit`                                                                                                                         |
-| `e2e/products.spec.ts`                                       | Create a product, see it in the table, then delete it                                                                                                                                                          |
+| File                                                         | What to test                                                                                                                                                                                       |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `features/products/schemas.test.ts`                          | Malformed SKU is rejected; negative price is rejected                                                                                                                                              |
+| `features/products/services/demo-product-repository.test.ts` | Search, create, remove, NOT_FOUND. Use `createDemoProductRepository([...])` so each test has its own data.                                                                                         |
+| `features/products/actions.test.ts`                          | `vi.mock('./repository')`, `vi.mock('next/cache')` and mock `requireSession` (see `features/term-sheet/actions.test.ts`); when not signed in or the input is invalid, the repository is not called |
+| `features/products/components/product-form.test.tsx`         | Validation errors are shown (empty or negative price); a valid submit calls `onSubmit`                                                                                                             |
+| `e2e/products.spec.ts`                                       | Create a product, see it in the table, then delete it                                                                                                                                              |
 
-See the corresponding example files in `features/tasks/`.
+See the corresponding example files in `features/form-data/` and `features/term-sheet/`.
 
 ## Step 9: Verify
 

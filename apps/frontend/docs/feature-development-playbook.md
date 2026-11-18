@@ -2,17 +2,17 @@
 
 How to take a new business feature (Orders, Customers, Invoices…) from an idea to a merged pull request in this template, alone or with an AI coding agent. It covers the **process**: what to decide first, the order of work, what "done" means at each phase, and ready-to-paste prompts.
 
-The code for each file type is in [create-new-feature.md](create-new-feature.md) (a full Product example) and in the living reference `src/features/tasks/`. The binding rules are in [ai/rules/](ai/rules/). This playbook links to them instead of repeating them.
+The code for each file type is in [create-new-feature.md](create-new-feature.md) (a full Product example) and in the living references `src/features/form-data/` (smallest complete vertical) and `src/features/intake/` (decline/convert commands). The binding rules are in [ai/rules/](ai/rules/). This playbook links to them instead of repeating them.
 
 ## How the pieces fit
 
-| Piece                                                  | Role                                                          |
-| ------------------------------------------------------ | ------------------------------------------------------------- |
-| This playbook                                          | Process, phase checklists, prompts                            |
-| [create-new-feature.md](create-new-feature.md)         | Code for every file of a feature                              |
-| `src/features/tasks/`                                  | Working reference: every file type, with tests                |
-| Skill `nextjs-feature-development` (`.agents/skills/`) | The same workflow, condensed for agents; loaded automatically |
-| [ai/rules/](ai/rules/)                                 | Mandatory rules with IDs (`R-SEC-1`, `R-FEAT-2`…) cited below |
+| Piece                                                  | Role                                                               |
+| ------------------------------------------------------ | ------------------------------------------------------------------ |
+| This playbook                                          | Process, phase checklists, prompts                                 |
+| [create-new-feature.md](create-new-feature.md)         | Code for every file of a feature                                   |
+| `src/features/form-data/`                              | Working reference: schemas, repository, actions, components, tests |
+| Skill `nextjs-feature-development` (`.agents/skills/`) | The same workflow, condensed for agents; loaded automatically      |
+| [ai/rules/](ai/rules/)                                 | Mandatory rules with IDs (`R-SEC-1`, `R-FEAT-2`…) cited below      |
 
 ## The phases
 
@@ -101,7 +101,7 @@ Backend not ready: <yes/no>. If yes, build on demo data with the default shape.
 ```text
 I want to add a new feature to this app: <rough description, e.g. "manage customer orders: list, search by code, filter by status, create, cancel">.
 
-Read src/features/tasks/ and docs/feature-development-playbook.md (Phase 0).
+Read src/features/form-data/ and docs/feature-development-playbook.md (Phase 0).
 Fill in the feature brief template from that phase. Do not write code.
 For every value you had to guess (field rules, endpoints, permissions), mark it "ASSUMPTION" and list open questions for me at the end.
 ```
@@ -158,7 +158,7 @@ Checklist:
 
 ```text
 Implement Phase 2 (domain) of the approved plan for <feature>: src/features/<f>/schemas.ts, types.ts, constants.ts and schemas.test.ts.
-Follow src/features/tasks/schemas.ts, types.ts, constants.ts and the rules R-SEC-4, R-TS-* in docs/ai/rules/.
+Follow src/features/form-data/schemas.ts (zod contracts as the shared source of truth) and the rules R-SEC-4, R-TS-* in docs/ai/rules/.
 Brief: <paste or "see above">.
 Run pnpm typecheck and pnpm test, report the results, then stop.
 ```
@@ -179,7 +179,7 @@ Checklist:
 
 ```text
 Implement Phase 3 (data access) for <feature>: services/demo-<f>-repository.ts (+ test), services/rest-<f>-repository.ts, services/<f>-repository.ts.
-Copy the patterns of src/features/tasks/services/. The REST contract is: <paste the table from the brief, or "default shape">.
+Copy the patterns of src/features/form-data/repository.ts (server-only mcRequest with zod schemas) and src/features/mail/client-repository.ts (BFF upload route). The backend contract is: <paste the table from the brief, or "default shape">.
 Seed the demo store with <n> realistic records.
 Run pnpm typecheck and pnpm test, report the results, then stop.
 ```
@@ -207,14 +207,14 @@ try {
 - Validation failures return `validationFailure(parsed.error)` so the form shows field errors.
 - Never throw to the client, never return raw backend errors (R-SEC-7).
 
-**Done when:** `actions.test.ts` has, per action: signed out → refused and repository not called; missing permission → refused; invalid input → field errors and repository not called; success → repository called and paths revalidated (R-SEC-11). Copy the mocks from `src/features/tasks/actions.test.ts`.
+**Done when:** `actions.test.ts` has, per action: signed out → refused and repository not called; missing permission → refused; invalid input → field errors and repository not called; success → repository called and paths revalidated (R-SEC-11). Copy the mocks from `src/features/term-sheet/actions.test.ts`.
 
 ### Prompt
 
 ```text
 Implement Phase 4 for <feature>: src/features/<f>/actions.ts and actions.test.ts.
 Actions: <list, e.g. create, update, delete, markPaid>.
-Follow src/features/tasks/actions.ts exactly (R-SEC-1, R-NX-7) and add the negative tests from R-SEC-11, mocking like src/features/tasks/actions.test.ts.
+Follow src/features/form-data/actions.ts exactly (R-SEC-1, R-NX-7) and add the negative tests from R-SEC-11, mocking like src/features/term-sheet/actions.test.ts.
 Run pnpm typecheck and pnpm test, report the results, then stop.
 ```
 
@@ -224,14 +224,14 @@ Run pnpm typecheck and pnpm test, report the results, then stop.
 
 Build from the design system first: `DataTable`, `PageHeader`, `EmptyState`, `Pagination`, `SearchInput`, `FormField`, `Dialog`, `ConfirmationDialog`, `Alert`, `Badge`, `Button`, `Input`, `Select`, `Textarea`, `StatCard`, `Skeleton`. Run `pnpm storybook` to browse them.
 
-| Component                   | Server or client | Model in `src/features/tasks/components/` |
-| --------------------------- | ---------------- | ----------------------------------------- |
-| `<f>-table.tsx`             | Server           | `task-table.tsx`                          |
-| `<f>-form.tsx`              | Client           | `task-form.tsx`                           |
-| `<f>-form-dialog.tsx`       | Client           | `task-form-dialog.tsx`                    |
-| `delete-<f>-button.tsx`     | Client           | `delete-task-button.tsx`                  |
-| `<f>-filters.tsx`           | Client           | `task-filters.tsx`                        |
-| `<f>-badges.tsx` (optional) | Server           | `task-badges.tsx`                         |
+| Component                   | Server or client | Model in `src/features/form-data/components/` |
+| --------------------------- | ---------------- | --------------------------------------------- |
+| `<f>-panel.tsx`             | Client           | `form-data-panel.tsx`                         |
+| `<f>-form.tsx`              | Client           | `task-form.tsx`                               |
+| `<f>-form-dialog.tsx`       | Client           | `task-form-dialog.tsx`                        |
+| `delete-<f>-button.tsx`     | Client           | `delete-task-button.tsx`                      |
+| `<f>-filters.tsx`           | Client           | `task-filters.tsx`                            |
+| `<f>-badges.tsx` (optional) | Server           | `task-badges.tsx`                             |
 
 Checklist:
 
@@ -250,7 +250,7 @@ Checklist:
 Implement Phase 5 (UI) for <feature> in src/features/<f>/components/.
 Columns: <…>. Form fields: <…>. Filters: <…>.
 Reuse src/components only; if you think a new shared component is needed, stop and explain why before creating it.
-Follow the server/client split of src/features/tasks/components/ (R-NX-2, R-NX-3) and add <f>-form.test.tsx querying by role/label.
+Follow the server/client split of src/features/form-data/components/ (R-NX-2, R-NX-3) and add <f>-form.test.tsx querying by role/label.
 Run pnpm typecheck, pnpm lint and pnpm test, report the results, then stop.
 ```
 
@@ -407,7 +407,7 @@ Follow docs/ai/workflows.md section C: write a failing test first, find the root
 
 ## Prompting tips
 
-- **Point at files, not ideas.** "Follow `src/features/tasks/actions.ts`" gives better code than "write secure actions".
+- **Point at files, not ideas.** "Follow `src/features/form-data/actions.ts`" gives better code than "write secure actions".
 - **One phase per turn** for anything non-trivial, and read the diff before saying "go".
 - **Ask for evidence.** End prompts with "run X and report the result"; agents must only report commands they ran (R-TEST-1).
 - **Say what is off limits**: no new packages, no new shared components, no edits outside the feature without asking.

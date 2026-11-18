@@ -7,7 +7,7 @@ description: 'Connect a REST endpoint or backend resource: Zod response schemas,
 
 ## Read first
 
-`docs/api-integration.md` (contract, error codes, adapting a different backend, auth §8), `docs/ai/rules/security.md`, `src/lib/api/http-client.ts`, `src/lib/api/backend.ts`.
+`docs/api-integration.md` (contract, error codes, adapting a different backend, auth §8), `docs/ai/rules/security.md`, `src/lib/api/http-client.ts`, `src/lib/mc/client.ts` and a shipped feature repository such as `src/features/form-data/repository.ts`.
 
 ## Steps
 

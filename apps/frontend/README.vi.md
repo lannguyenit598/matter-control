@@ -163,7 +163,7 @@ Hướng dẫn chi tiết từng bước (cài đặt, tùy biến, thêm featur
 4. Sửa menu trong `src/config/navigation.tsx`.
 5. Thêm feature theo [docs/create-new-feature.md](docs/create-new-feature.md) (code) và [docs/feature-development-playbook.md](docs/feature-development-playbook.md) (quy trình và prompt cho AI agent, tiếng Anh).
 6. Nối backend theo [docs/api-integration.md](docs/api-integration.md): đặt `API_MODE=rest` và `API_BASE_URL`.
-7. Khi không cần demo nữa: xóa `src/features/tasks`, `src/app/(app)/tasks`, item `Tasks` trong navigation, phần task trên dashboard và `e2e/tasks.spec.ts`.
+7. Khi không cần demo nữa: xóa `src/features/tasks`, `src/app/(app)/tasks`, item `Tasks` trong navigation, phần task trên dashboard và `e2e/tasks.spec.ts`. (Repo này đã gỡ demo; các feature sản phẩm theo [docs/architecture.md](docs/architecture.md).)
 
 ## AI coding agents
 

@@ -161,7 +161,7 @@ Full step-by-step walkthrough (setup, customization, features, backend, deployme
 4. Edit the menu in `src/config/navigation.tsx`.
 5. Add features by following [docs/create-new-feature.md](docs/create-new-feature.md) (code) and [docs/feature-development-playbook.md](docs/feature-development-playbook.md) (process and AI agent prompts).
 6. Connect your backend by following [docs/api-integration.md](docs/api-integration.md): set `API_MODE=rest` and `API_BASE_URL`.
-7. When you no longer need the demo: delete `src/features/tasks`, `src/app/(app)/tasks`, the `Tasks` item in navigation, the task section of the dashboard and `e2e/tasks.spec.ts`.
+7. Remove the starter demo when you no longer need it: `src/features/tasks`, `src/app/(app)/tasks`, the `Tasks` item in navigation, the task section of the dashboard and `e2e/tasks.spec.ts`. (This repository has already removed its demo; the product features follow [docs/architecture.md](docs/architecture.md).)
 
 ## AI coding agents
 

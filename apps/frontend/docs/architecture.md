@@ -6,13 +6,13 @@
 
 Each way of organizing code solves a different problem:
 
-| Question                                                                      | Answer                                     |
-| ----------------------------------------------------------------------------- | ------------------------------------------ |
-| "What do buttons, inputs, tables... look like, and how do they fit together?" | **Atomic Design** (`src/components/`)      |
-| "What does the _Task_ feature consist of: data, validation, API, screens?"    | **Feature module** (`src/features/tasks/`) |
-| "Which URL shows which screen?"                                               | **Next.js App Router** (`src/app/`)        |
+| Question                                                                        | Answer                                         |
+| ------------------------------------------------------------------------------- | ---------------------------------------------- |
+| "What do buttons, inputs, tables... look like, and how do they fit together?"   | **Atomic Design** (`src/components/`)          |
+| "What does the _form-data_ feature consist of: data, validation, API, screens?" | **Feature module** (`src/features/form-data/`) |
+| "Which URL shows which screen?"                                                 | **Next.js App Router** (`src/app/`)            |
 
-If you apply Atomic Design to the **whole** application, everything gets forced into 5 levels. For example, `TaskCard` becomes a "molecule" and `TaskForm` becomes an "organism". The result is that the business code of one feature gets scattered all over `components/`, and to delete or change a feature you have to dig through many folders.
+If you apply Atomic Design to the **whole** application, everything gets forced into 5 levels. For example, a feature's status badge becomes a "molecule" and its form panel becomes an "organism". The result is that the business code of one feature gets scattered all over `components/`, and to delete or change a feature you have to dig through many folders.
 
 If you **only** use feature folders, each feature writes its own Button and Dialog, and the UI gradually loses consistency.
 
@@ -154,18 +154,18 @@ Next.js 16 enables **Cache Components**: the static part of the page is prerende
 ```mermaid
 sequenceDiagram
     participant U as User
-    participant F as TaskForm (Client)
-    participant A as createTaskAction (Server Action)
-    participant R as taskRepository
-    U->>F: Submit
-    F->>F: Validate with taskFormSchema (fast feedback)
-    F->>A: POST (handled by Next.js automatically)
-    A->>A: Validate AGAIN with taskFormSchema (trust boundary)
-    A->>R: create(data)
-    R-->>A: Task / ApiError
-    A->>A: revalidatePath('/tasks', '/dashboard')
-    A-->>F: { ok: true } or { ok: false, error, fieldErrors }
-    F-->>U: Close the dialog, or show errors on each field
+    participant F as FormDataPanel (Client)
+    participant A as saveFormDataAction (Server Action)
+    participant R as formRepository
+    U->>F: Save the registration form
+    F->>F: dirty check + a fresh idempotency key per intent
+    F->>A: callMcAction(saveFormDataAction(...))
+    A->>A: requireSession + validate AGAIN with saveFormDataInputSchema (trust boundary)
+    A->>R: create (receipted) or PATCH (If-Match CAS)
+    R-->>A: CreatedResult / McError
+    A->>A: revalidatePath('/matters/:id/documents')
+    A-->>F: { ok: true, id } or a typed failure (an unknown outcome retries with the same key)
+    F-->>U: "Saved." status, or the named failure
 ```
 
 - **A Server Action is a public POST endpoint.** Anyone can call it directly, so you must validate the input again on the server and check permissions (auth) at the very start of each action.
@@ -173,7 +173,7 @@ sequenceDiagram
 - 401/403/5xx errors and unknown errors are logged on the server; the user only sees a generic message.
 - The client calls actions through `callAction()`: if the request itself fails (network loss), the error still shows up right in the form.
 
-### Component tree of the Tasks screen
+### Component tree of the documents screen
 
 ```text
 app/(app)/layout.tsx
@@ -183,31 +183,28 @@ app/(app)/layout.tsx
     ├── header: AppHeader                   (organism)
     │   ├── MobileNav → Dialog → NavMenu    (organism → molecule)
     │   └── ThemeToggle → Button            (molecule → atom)
-    └── app/(app)/tasks/page.tsx            (Atomic "Page")
+    └── app/(app)/matters/[matterId]/documents/page.tsx   (Atomic "Page", async server)
         ├── PageHeader                      (molecule)
-        │   └── TaskFormDialog              (feature, client)
-        │       └── Dialog → TaskForm → FormField → Input/Select/Textarea
-        └── <Suspense> TaskList (async server)
-            ├── TaskFilters → SearchInput, Select     (feature, client)
-            ├── TaskTable → DataTable                 (feature → organism)
-            │   ├── TaskStatusSelect → Select         (feature, client)
-            │   ├── TaskPriorityBadge → Badge
-            │   ├── TaskFormDialog (edit)
-            │   └── DeleteTaskButton → ConfirmationDialog → Dialog
-            └── Pagination                            (molecule)
+        │   └── CreateDocumentForm          (feature, client)
+        ├── Card: document list → Link      (atoms)
+        ├── Card: MailPanel                 (feature, client)
+        │   └── ConfirmationDialog → Dialog (molecule → organism)
+        └── Card: FormDataPanel             (feature, client)
+            ├── FormField → Input/Select    (molecule → atom)
+            ├── Alert (save/render states)  (molecule)
+            └── ReadFailure on failed reads (organism)
 ```
 
 ## 7. Data access: Repository pattern
 
 ```text
-features/tasks/types.ts          TaskRepository (contract: list, stats, create, update, remove)
-features/tasks/services/
-├── demo-task-repository.ts      Implementation 1: in-memory (demo, test)
-├── rest-task-repository.ts      Implementation 2: REST via backendRequest()
-└── task-repository.ts           Picks the implementation based on API_MODE (server-only)
+features/form-data/
+├── schemas.ts     zod contracts + the family's closed field vocabulary (shared source of truth)
+├── repository.ts  server-only: mcRequest calls with the schema (GET / POST / PATCH form-data)
+└── actions.ts     'use server': requireSession → re-validate → repository → McActionResult
 ```
 
-The UI and Server Actions only know about `taskRepository`. When switching from the demo to a real backend, you only change env variables; no component needs to change. Details: [api-integration.md](api-integration.md).
+The UI never talks to the product API directly: pages and panels reach the feature repository through Server Actions, and the BFF route handlers under `src/app/api/` stream uploads and downloads. Every request carries the user's own OIDC token via `src/lib/mc/client.ts`; commands are receipted and idempotent. Details: [api-integration.md](api-integration.md).
 
 ## 8. Theme and design tokens
 
