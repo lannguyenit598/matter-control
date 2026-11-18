@@ -5,7 +5,7 @@
 SELECT count(*)::bigint AS n
 FROM assessments a
 JOIN matters m ON m.id = a.matter_id
-WHERE m.workspace_id = $1 AND a.verdict = 'ACCEPTED' AND a.revoked_at IS NULL
+WHERE m.workspace_id = $1 AND a.verdict = 'ACCEPTED' AND a.revoked_at IS NULL AND a.superseded_by IS NULL
   AND a.recorded_at > sqlc.arg(from_ts)::timestamptz AND a.recorded_at <= sqlc.arg(until_ts)::timestamptz;
 
 -- name: CountActionsCompletedOfWorkspace :one
@@ -27,7 +27,7 @@ SELECT COALESCE(percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (
 FROM assessments a
 JOIN matters m ON m.id = a.matter_id
 JOIN evidence_claims c ON c.matter_id = a.matter_id AND c.id = a.claim_id
-WHERE m.workspace_id = $1 AND a.verdict = 'ACCEPTED' AND a.revoked_at IS NULL
+WHERE m.workspace_id = $1 AND a.verdict = 'ACCEPTED' AND a.revoked_at IS NULL AND a.superseded_by IS NULL
   AND a.recorded_at > sqlc.arg(from_ts)::timestamptz AND a.recorded_at <= sqlc.arg(until_ts)::timestamptz;
 
 -- name: CountFilingOutcomesOfWorkspace :one

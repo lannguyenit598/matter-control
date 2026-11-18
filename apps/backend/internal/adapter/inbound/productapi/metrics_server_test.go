@@ -35,5 +35,7 @@ func TestWorkspaceMetricsEndpoint(t *testing.T) {
 	e.expect(e.do("GET", "/api/v1/workspaces/"+wsID+"/metrics", "t-alice", nil, ""), 400, "urn:mc:bad-request")
 	e.expect(e.do("GET", "/api/v1/workspaces/"+wsID+"/metrics?from=soon&until=2026-11-30T00:00:00Z", "t-alice", nil, ""), 400, "urn:mc:bad-request")
 	e.expect(e.do("GET", "/api/v1/workspaces/"+wsID+"/metrics?from=2026-11-30T00:00:00Z&until=2026-11-01T00:00:00Z", "t-alice", nil, ""), 400, "urn:mc:bad-request")
+	// The aggregation window is bounded: over 366 days is a client error.
+	e.expect(e.do("GET", "/api/v1/workspaces/"+wsID+"/metrics?from=2024-01-01T00:00:00Z&until=2026-11-30T00:00:00Z", "t-alice", nil, ""), 400, "urn:mc:bad-request")
 	e.expect(e.do("GET", "/api/v1/workspaces/"+uuid.NewString()+"/metrics?from=2026-11-01T00:00:00Z&until=2026-11-30T00:00:00Z", "t-alice", nil, ""), 404, "urn:mc:not-found")
 }

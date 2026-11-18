@@ -36,7 +36,7 @@ const ANONYMOUS_SESSION: Session = { userId: 'anonymous', permissions: ['*'] }
 
 /**
  * The current caller, or null. Reads request data (cookies), so call it inside <Suspense>.
- * Memoized per server render: a page check plus every backendRequest() would otherwise each run
+ * Memoized per server render: a page check plus every mcRequest() would otherwise each run
  * the identity provider (often a token verification or a "/me" call). Outside a render (e.g. in a
  * Server Action) React may not memoize; that is still correct, just not deduplicated.
  */

@@ -170,3 +170,32 @@ Keys change with the notification identity/kind or due instant (UTC-normalized),
 Mail capture remains a receipted raw-byte `.eml` upload through `POST /api/v1/matters/{id}/mail-intake` and an authorized envelope list at `GET /api/v1/matters/{id}/mail`. `sentAt` may be null for an absent/unparseable Date; the frontend labels its absence instead of substituting capture time. Browser upload uses the same-origin multipart BFF directly, avoiding the Server Action body limit. The configured backend default and UI maximum are 25 MiB (26,214,400 bytes); a lower backend cap still takes precedence. Lost/unusable replies retain the same request key for explicit retry.
 
 These source/unit-tested candidate contracts do not certify live PostgreSQL/IdP/browser behavior; consult the fix task's verification return for executed and blocked gates.
+
+
+## Form automation + workspace metrics (2026-11-17, landed cbbe7744/2aa1aafa)
+
+**Form templates** (workspace registry, OWNER only, receipted raw-body upload):
+`POST/GET /api/v1/workspaces/{id}/form-templates` (query `formCode/title/instrument`, file name in
+`X-Filename`, `.docx` ≤ 2 MiB, every `{{FIELD}}` must belong to the family's closed set) and
+`GET …/form-templates/{templateId}/content` (attachment, `MC-Content-SHA256`). Replay answers
+byte-stably with `Idempotent-Replayed: true`; a newer family row only flips `latest`.
+
+**Form data + render** (matter-scoped): `GET/POST/PATCH /api/v1/matters/{id}/form-data?formCode=CHANGE_LEGAL_REP`
+(one record per family; create receipted `{id, kind, seq}`; PATCH is strong-ETag CAS — 428 without
+`If-Match`, 412 stale; partial saves allowed, completeness is the render's gate) and
+`POST /api/v1/matters/{id}/form-renders` `{templateId}` — deterministic DOCX merge from exactly the
+saved record, refused with 409 `missing-fields`/`unfillable-template`, output stored as an ordinary
+document + immutable version, `superseded: true` when a newer family template exists. No inference
+and no AI anywhere in the path (Luật AI 134/2025 Điều 11 posture).
+
+**Workspace metrics** (read-only, no receipt): `GET /api/v1/workspaces/{id}/metrics?from&until` —
+explicit half-open `(from, until]` RFC 3339 window (400 on missing/malformed bounds, a reversed or
+empty window, or a span over 366 days); any active workspace member reads, everyone else gets the
+uniform 404. Body: `verifiedCriteria` (live ACCEPTED, never-revoked, never-superseded assessments in
+the window — the NSM candidate), `actionsCompleted`, `requirementsVerified` (current-state snapshot),
+`reviewTurnaroundP50Secs/P90Secs`, `filingOutcomes`, `eventActivity` (top-10 domain-event kinds).
+Derived from rows the product already grants `mc_runtime` SELECT on; no new table or grant class.
+
+Normative route catalogue still lives in the local implementation contract (§2.x); this addendum
+summarizes what landed with the wave. The contract's next revision should fold in §form/§metrics
+(pending owner intake).

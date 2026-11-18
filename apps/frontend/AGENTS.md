@@ -31,7 +31,7 @@ Atomic Design is a composition model, not a mandatory five-layer hierarchy; an A
 2. Server Components by default; `'use client'` only on interactive leaves; client code never imports `server-only` modules (R-NX-2/3).
 3. Request-time data is read inside `<Suspense>`, awaiting `searchParams`/`connection()` before session or data reads (R-NX-5).
 4. Every Server Action starts with `requireSession('<feature>:write')`, then validates input with Zod, returns `ActionResult` (R-SEC-1, R-NX-7).
-5. REST mode stays fail-closed: `resolveSession()` defaults to `null`, `backendRequest()` requires a session, `AUTH_ALLOW_ANONYMOUS` defaults to `false` (R-SEC-3/6).
+5. REST mode stays fail-closed: `resolveSession()` defaults to `null`, `mcRequest()` requires a session, `AUTH_ALLOW_ANONYMOUS` defaults to `false` (R-SEC-3/6).
 6. Untrusted input goes through Zod; ids in backend URLs use the allowlist schema (R-SEC-4, R-TS-2).
 7. Data access only through the feature repository; no `fetch` in components (R-FEAT-4).
 8. Existing dependencies and native APIs first; a new package needs a written justification (R-DEP-1…4).

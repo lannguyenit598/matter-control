@@ -242,38 +242,29 @@ The parameters are typed `unknown` because a Server Action is a public endpoint:
 
 ## Step 5: Components
 
-### `components/product-table.tsx` (Server Component, built from `DataTable`)
+### `components/product-table.tsx` (Server Component, plain list)
+
+The product surfaces render dense data through purpose-built feature grids (see
+`features/work/components/work-grid.tsx`); a small feature can start with a plain list.
 
 ```tsx
 import { Badge } from '@/components/atoms/badge'
 import { EmptyState } from '@/components/molecules/empty-state'
-import { DataTable, type DataTableColumn } from '@/components/organisms/data-table'
 
 import type { Product } from '../types'
 
-const price = new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' })
-
-const columns: DataTableColumn<Product>[] = [
-  { id: 'name', header: 'Name', cell: (p) => <span className="font-medium">{p.name}</span> },
-  { id: 'sku', header: 'SKU', cell: (p) => p.sku },
-  { id: 'price', header: 'Price', cell: (p) => price.format(p.price) },
-  { id: 'stock', header: 'Stock', cell: (p) => p.stock },
-  {
-    id: 'status',
-    header: 'Status',
-    cell: (p) => <Badge variant={p.status === 'active' ? 'success' : 'neutral'}>{p.status}</Badge>,
-  },
-]
-
 export function ProductTable({ products }: { products: Product[] }) {
+  if (products.length === 0) return <EmptyState title="No products" />
   return (
-    <DataTable
-      caption="Products"
-      columns={columns}
-      rows={products}
-      getRowKey={(p) => p.id}
-      empty={<EmptyState title="No products" />}
-    />
+    <ul className="flex flex-col divide-y">
+      {products.map((p) => (
+        <li key={p.id} className="flex items-center justify-between gap-2 py-2">
+          <span className="font-medium">{p.name}</span>
+          <span className="text-sm text-muted-foreground">{p.sku}</span>
+          <Badge variant={p.status === 'active' ? 'success' : 'neutral'}>{p.status}</Badge>
+        </li>
+      ))}
+    </ul>
   )
 }
 ```

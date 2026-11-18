@@ -64,3 +64,21 @@ từng segment trong các lần chạy pnpm check.
 3. **Form template upload thiếu `Idempotent-Replayed`**: service trả row không flag — thêm
    `Replayed` vào `matter.FormTemplate` (mirror `FormRendered.Replayed`) + `markReplay` handler.
 4. Vitest 5 đã bỏ reporter `basic` (2 lần chạy nền fail CLI vì flag `--reporter=basic` cũ).
+
+## Addendum — phản hồi proxy review (2026-11-18)
+
+Proxy review non-author: `review.md` cùng thư mục — **PASS_WITH_LIMITATIONS**, gates re-run
+khớp (make check 14 pkgs exit 0, vitest 943/12 exit 0, build exit 0) + reviewer tự chạy probe
+SQL metrics trên fixture thật (đóng NOT_RUN của author). Xử lý findings:
+
+| Finding | Xử lý |
+|---|---|
+| [INFO conf 8] metrics SQL đếm cả ACCEPTED đã superseded (mâu thuẫn định nghĩa NSM) | **Đã fix**: `superseded_by IS NULL` thêm vào `CountVerifiedAssessmentsOfWorkspace` + `ReviewTurnaroundOfWorkspace` (`metrics.sql`), sqlc regenerated, 9/9 tests xanh |
+| [INFO] Cluster stale refs `backendRequest`/`src/lib/api/backend.ts`/DataTable/Pagination trong AGENTS.md, docs/ai/rules/*, 2 skills, http-client.ts/auth.ts comments, create-new-feature.md | **Đã fix** trừ `docs/api-integration.md` (deferred — cả doc dạy pattern đã xoá, rewrite là việc riêng, ghi ở dòng dưới) |
+| [INFO] 2 stale facts trong PO pack | **Đã fix**: form labels đã commit `2aa1aafa`; push baseline viết lại theo thực tế `ahead 3` |
+| [Gap mới] form/metrics thiếu trong api.md + local-contract.md | **api.md**: addendum "Form automation + workspace metrics (2026-11-17)" đã thêm. **local-contract.md**: KHÔNG tự sửa — cần revision bump qua owner intake (ghi ở đây làm open item) |
+| [Gap C] window bound 366d chưa test | **Đã thêm** test case vào `metrics_server_test.go` |
+| Deferred | `docs/api-integration.md` rewrite (pattern backendRequest/demo-repo đã không còn trong code) — docs-debt, nên gộp vào đợt docs tiếp theo hoặc giao Codex intake |
+
+Findings P1/P2: **0**. Không cần fix cycle thêm — verdict PASS_WITH_LIMITATIONS đứng, limitations
+còn lại là browser re-run + external OpenCode confirmation (đã có packet).

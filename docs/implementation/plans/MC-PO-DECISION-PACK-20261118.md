@@ -42,6 +42,9 @@ cleanup 2026-11-05** (`28a205ee`). Các nhãn đã ship theo D-3 không bị h�
 | Điền biểu mẫu chính thức (Fill an official form) | form render | như trên |
 | Bảng điều khoản (Term sheet) | term-sheet tab | `fc367ce1` — **KHÔNG có trong D-3**, đã flag cho OpenDesign từ fixwave 2026-11-07, giữ nguyên làm proposed |
 
+*(Cập nhật 2026-11-18 sau proxy review: các nhãn form automation đã vào tree qua commit
+`2aa1aafa` — bảng trên mô tả nơi nhãn sống, không còn là dirty state.)*
+
 Nguồn: [MC-ZCODE-NOTIF-MAILPITCH-20261110.md §governance](../tasks/MC-ZCODE-NOTIF-MAILPITCH-20261110.md),
 [MC-ZCODE-FORM-AUTOMATION-20261111.md](../tasks/MC-ZCODE-FORM-AUTOMATION-20261111.md), workboard §W2-D-3 labels.
 
@@ -59,10 +62,11 @@ nhất, đóng nợ governance tích tụ từ 2026-11-05.
 
 ## 3. Push origin + real-bucket B3 (backup) — blocked-on-PO từ 2026-11-07
 
-Background (workboard §24 / §unblocked-dispatches): develop có chuỗi commit chưa push kể từ
-baseline local-only (`50f4a6b0`); real-bucket B3 (backup theo lịch `ops/backup/scheduled-dump.sh`
-lên bucket thật) cần PO cấp bucket/token. Cả hai đều là điều kiện cần cho bất kỳ pilot thật nào
-(mất máy local = mất toàn bộ trạng thái pilot).
+Background (workboard §24 / §unblocked-dispatches): develop hiện **ahead 3** so với
+`origin/codex/unified-project-flow` (chuỗi `50f4a6b0`→`554bd4a7` đã nằm trên remote; 3 commit mới
+`cbbe7744`/`2aa1aafa`/`fdb26ecd` của đợt fix 5-moves chưa push); real-bucket B3 (backup theo lịch
+`ops/backup/scheduled-dump.sh` lên bucket thật) cần PO cấp bucket/token. Cả hai đều là điều kiện
+cần cho bất kỳ pilot thật nào (mất máy local = mất các commit chưa push).
 
 Options:
 - **Push**: (A) push `develop` lên `origin/codex/unified-project-flow` ngay sau khi proxy review

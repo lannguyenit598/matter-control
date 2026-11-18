@@ -3,7 +3,7 @@ import type { z } from 'zod'
 /**
  * Framework-agnostic typed wrapper around native fetch.
  * Safe to import from server and client code: it holds no configuration or secrets.
- * For calls to the private backend use `backendRequest` (src/lib/api/backend.ts).
+ * For calls to the product API use `mcRequest` (src/lib/mc/client.ts).
  */
 
 export type ApiErrorCode =
