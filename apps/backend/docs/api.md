@@ -4,7 +4,7 @@
 
 For `mcapi`, `GET /healthz` remains process liveness. `GET /readyz` checks the product database with a 500ms deadline and returns 503 `urn:mc:unavailable` when the database is unavailable or the process is draining. No database error or credential is included in the response. These probes bypass authentication and the in-flight limiter.
 
-Ordinary routes use `MC_REQUEST_TIMEOUT` (10s default). Document upload/content download, import preview/commit, export and bulk commit use `MC_TRANSFER_TIMEOUT` (60s local engineering default; positive duration required). Authentication, body/concurrency limits, request cancellation and receipt/CAS semantics still apply. A timeout after a possible write is OUTCOME_UNKNOWN; reconcile with the original key rather than blindly replaying it. These defaults are not approved production SLAs. See [operations](operations.md) for socket deadlines and shutdown. Historical template sections below do not override this product addendum; the broader S5 reference rewrite remains deferred.
+Ordinary routes use `MC_REQUEST_TIMEOUT` (10s default). Document upload/content download, import preview/commit, export and bulk commit use `MC_TRANSFER_TIMEOUT` (60s local engineering default; positive duration required). Authentication, body/concurrency limits, request cancellation and receipt/CAS semantics still apply. A timeout after a possible write is OUTCOME_UNKNOWN; reconcile with the original key rather than blindly replaying it. These defaults are not approved production SLAs. See [operations](operations.md) for socket deadlines and shutdown.
 
 ## Product member pickers (local UX addendum, 2026-10-28)
 
@@ -12,8 +12,6 @@ Ordinary routes use `MC_REQUEST_TIMEOUT` (10s default). Document upload/content 
 - `GET /api/v1/workspaces/{id}/member-candidates?q=<name>`: local/dev opt-in `MC_LOCAL_PEOPLE_DIRECTORY=true` (default false). Workspace OWNER only. Returns `{items:[{userId,displayName}]}`, at most 20 provisioned product users in the caller's issuer, excluding active members. Case-insensitive literal substring search, q at most 100 bytes; no provider/admin calls, email or subject disclosure. SQL rechecks active OWNER membership. This PO-approved local visibility boundary is not a production organization directory.
 
 IDs remain stable wire/route keys; user-facing pickers and scope navigation use names. No schema migration is needed.
-
-Reference for API clients. Default local base URL: `http://localhost:8080`. Example requests: [`api.http`](../api.http). With `API_DOCS_ENABLED=true`, the server also publishes an OpenAPI 3.1 document at `/openapi.json` and SwaggerUI at `/docs` ([operations.md](operations.md#api-documentation)); this page remains the reference for behavior the schema cannot express, such as normalization and `If-Match` rules.
 
 ## Product Term Sheet
 
@@ -174,28 +172,8 @@ These source/unit-tested candidate contracts do not certify live PostgreSQL/IdP/
 
 ## Form automation + workspace metrics (2026-11-17, landed cbbe7744/2aa1aafa)
 
-**Form templates** (workspace registry, OWNER only, receipted raw-body upload):
-`POST/GET /api/v1/workspaces/{id}/form-templates` (query `formCode/title/instrument`, file name in
-`X-Filename`, `.docx` ≤ 2 MiB, every `{{FIELD}}` must belong to the family's closed set) and
-`GET …/form-templates/{templateId}/content` (attachment, `MC-Content-SHA256`). Replay answers
-byte-stably with `Idempotent-Replayed: true`; a newer family row only flips `latest`.
+See [the shared contract](../../../docs/implementation/p0-zcode-execution/local-contract.md) §2.9 for the route catalogue, access checks, request shapes and response fields.
 
-**Form data + render** (matter-scoped): `GET/POST/PATCH /api/v1/matters/{id}/form-data?formCode=CHANGE_LEGAL_REP`
-(one record per family; create receipted `{id, kind, seq}`; PATCH is strong-ETag CAS — 428 without
-`If-Match`, 412 stale; partial saves allowed, completeness is the render's gate) and
-`POST /api/v1/matters/{id}/form-renders` `{templateId}` — deterministic DOCX merge from exactly the
-saved record, refused with 409 `missing-fields`/`unfillable-template`, output stored as an ordinary
-document + immutable version, `superseded: true` when a newer family template exists. No inference
-and no AI anywhere in the path (Luật AI 134/2025 Điều 11 posture).
-
-**Workspace metrics** (read-only, no receipt): `GET /api/v1/workspaces/{id}/metrics?from&until` —
-explicit half-open `(from, until]` RFC 3339 window (400 on missing/malformed bounds, a reversed or
-empty window, or a span over 366 days); any active workspace member reads, everyone else gets the
-uniform 404. Body: `verifiedCriteria` (live ACCEPTED, never-revoked, never-superseded assessments in
-the window — the NSM candidate), `actionsCompleted`, `requirementsVerified` (current-state snapshot),
-`reviewTurnaroundP50Secs/P90Secs`, `filingOutcomes`, `eventActivity` (top-10 domain-event kinds).
-Derived from rows the product already grants `mc_runtime` SELECT on; no new table or grant class.
-
-Normative route catalogue still lives in the local implementation contract (§2.x); this addendum
-summarizes what landed with the wave. The contract's next revision should fold in §form/§metrics
-(pending owner intake).
+- Workspace members can list and download templates. Only a workspace OWNER can register a new DOCX. A replay returns the same template ID with the current family `latest` flag.
+- Matter form creation takes `formCode` in the JSON body. Reads and updates take it in the query. PATCH replaces the field map and requires the strong tag from the read. A render uses saved values and produces a document version.
+- Workspace metrics use the RFC 3339 interval `(from, until]` up to 366 days. Verified assessments and review turnaround exclude revoked and superseded decisions. The verified Requirement count reflects current state.

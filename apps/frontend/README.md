@@ -1,8 +1,8 @@
-# Atomic Design Next.js Template
+# MatterControl frontend
 
 **English** | [Tiếng Việt](README.vi.md)
 
-A starter template for production Next.js projects: admin dashboards, internal tools, SaaS apps and management systems backed by a REST API.
+The MatterControl Next.js workbench manages legal matters, work items, evidence and forms. The Next.js server forwards authenticated requests to the Go API.
 
 Architecture: **Hybrid Atomic Design + Feature-Based**.
 
@@ -51,14 +51,14 @@ pnpm dev                       # http://localhost:3000
 
 ### Environment
 
-| Variable               | Scope  | Default        | Meaning                                                                                |
-| ---------------------- | ------ | -------------- | -------------------------------------------------------------------------------------- |
-| `API_MODE`             | server | `demo`         | `demo` = in-memory data, `rest` = call a real backend                                  |
-| `API_BASE_URL`         | server | (none)         | Required when `API_MODE=rest`                                                          |
-| `API_TOKEN`            | server | (none)         | Service token, sent as `Authorization: Bearer` (server-side only)                      |
-| `API_TIMEOUT_MS`       | server | `10000`        | Timeout per request                                                                    |
-| `AUTH_ALLOW_ANONYMOUS` | server | `false`        | **Dangerous.** `true` = skip sign-in in `API_MODE=rest`; only behind a VPN/SSO gateway |
-| `NEXT_PUBLIC_APP_NAME` | public | `Atomic Admin` | App name, inlined into the browser bundle                                              |
+| Variable               | Scope  | Default        | Meaning                                                                  |
+| ---------------------- | ------ | -------------- | ------------------------------------------------------------------------ |
+| `API_MODE`             | server | `demo`         | `demo` = in-memory data, `rest` = call a real backend                    |
+| `API_BASE_URL`         | server | (none)         | Required when `API_MODE=rest`                                            |
+| `API_TOKEN`            | server | (none)         | Legacy template setting. Product requests use the caller’s access token. |
+| `API_TIMEOUT_MS`       | server | `10000`        | Timeout per request                                                      |
+| `AUTH_ALLOW_ANONYMOUS` | server | `false`        | Keep false. Anonymous sessions have no product access token.             |
+| `NEXT_PUBLIC_APP_NAME` | public | `Atomic Admin` | App name, inlined into the browser bundle                                |
 
 - Env is validated with Zod in `src/lib/env.ts`. `src/instrumentation.ts` runs this check when the server starts: an invalid configuration makes the process exit with code 1 and a clear message.
 - Variables prefixed with `NEXT_PUBLIC_` are exposed to the browser. **Never** put secrets in them.
@@ -82,54 +82,14 @@ A pre-commit hook (Husky + lint-staged) runs ESLint and Prettier on staged files
 
 ## Project structure
 
-```text
-src/
-├── app/                      # ROUTING ONLY: routes, layouts, loading/error, metadata
-│   ├── layout.tsx            # Root layout: fonts, theme script, globals.css
-│   ├── not-found.tsx
-│   ├── global-error.tsx      # Last-resort error boundary (root layout errors)
-│   ├── globals.css           # Design tokens (CSS variables) + Tailwind theme
-│   └── (app)/                # Route group: screens that use DashboardTemplate
-│       ├── layout.tsx        # Plugs organisms into DashboardTemplate
-│       ├── error.tsx         # Error boundary that keeps the shell
-│       ├── dashboard/page.tsx
-│       └── tasks/page.tsx
-├── components/               # SHARED DESIGN SYSTEM (no business logic)
-│   ├── atoms/                # Button, Input, Select, Badge, Card, Spinner, Skeleton...
-│   ├── molecules/            # FormField, SearchInput, Dialog, ConfirmationDialog, Pagination...
-│   ├── organisms/            # AppSidebar, AppHeader, MobileNav, DataTable
-│   └── templates/            # DashboardTemplate
-├── features/                 # BUSINESS FEATURES
-│   └── tasks/
-│       ├── schemas.ts        # Zod schemas = the domain's source of truth
-│       ├── types.ts          # Types inferred from schemas + TaskRepository contract
-│       ├── constants.ts      # Labels, status → badge mapping
-│       ├── actions.ts        # Server Actions (mutations)
-│       ├── services/         # Data access: demo adapter, REST adapter, selector
-│       └── components/       # Feature-specific UI: TaskTable, TaskForm...
-├── lib/                      # Shared infrastructure, independent of features
-│   ├── api/http-client.ts    # Typed fetch: timeout, ApiError, response validation
-│   ├── api/backend.ts        # server-only: calls the backend with base URL + token
-│   ├── auth.ts               # server-only: Session, getSession(), requireSession() (fail-closed)
-│   ├── auth-provider.ts      # resolveSession(): sign-in provider integration point
-│   ├── env.ts                # server-only env (Zod)
-│   ├── action-result.ts      # Standard Server Action return type
-│   ├── theme.ts              # Light/dark theme
-│   └── utils.ts              # cn(), formatDate()
-├── config/                   # navigation.tsx, site.ts
-├── instrumentation.ts        # Runs on server start: validates env (fail fast)
-├── instrumentation-client.ts # Runs in the browser before hydration: Zod config for the CSP
-└── test/                     # Vitest setup
-e2e/                          # Playwright specs; fixtures.ts fails any test with a CSP violation
-docs/                         # Architecture docs and guides; docs/ai/ = rules for AI agents
-.agents/                      # Shared AI agent skills + scoped rules (source)
-.claude/                      # Generated from .agents/ for Claude Code (pnpm agents:sync)
-scripts/                      # sync-agent-config.mjs
-.storybook/                   # Storybook config
-.github/workflows/ci.yml      # CI
-```
-
-There is no `src/hooks/`, `src/providers/` or `src/types/` yet because no code needs them. Create them when needed, following the rules in [docs/architecture.md](docs/architecture.md) (section "Dependency rules").
+| Directory                                               | Responsibility                                            |
+| ------------------------------------------------------- | --------------------------------------------------------- |
+| [src/app](src/app)                                      | Routes, layouts and Route Handlers                        |
+| [src/features](src/features)                            | Matter, requirement, proof, form and Term Sheet workflows |
+| [src/components](src/components)                        | Shared UI components                                      |
+| [src/lib/mc](src/lib/mc)                                | Server-side API client and error handling                 |
+| [src/lib/oidc](src/lib/oidc)                            | Sign-in and server-side session management                |
+| [e2e](e2e) · [CI](../../.github/workflows/frontend.yml) | Browser tests and CI checks                               |
 
 ## Testing
 
@@ -151,18 +111,6 @@ Conventions:
 - Async Server Components can't be rendered with RTL. Unit-test their logic (repositories, schemas) and cover the whole page with E2E.
 - jsdom doesn't support `<dialog>.showModal()` yet. `src/test/setup.ts` provides a minimal stub; real focus behavior is tested with Playwright.
 
-## Starting a new project from the template
-
-Full step-by-step walkthrough (setup, customization, features, backend, deployment, troubleshooting): [docs/usage-guide.md](docs/usage-guide.md). Short version:
-
-1. Copy the repo (GitHub: **Use this template**, or `git clone`, delete `.git` and run `git init`).
-2. Change `name` in `package.json` and `NEXT_PUBLIC_APP_NAME`.
-3. Change colors and fonts in `src/app/globals.css` (edit tokens only, not components).
-4. Edit the menu in `src/config/navigation.tsx`.
-5. Add features by following [docs/create-new-feature.md](docs/create-new-feature.md) (code) and [docs/feature-development-playbook.md](docs/feature-development-playbook.md) (process and AI agent prompts).
-6. Connect your backend by following [docs/api-integration.md](docs/api-integration.md): set `API_MODE=rest` and `API_BASE_URL`.
-7. Remove the starter demo when you no longer need it: `src/features/tasks`, `src/app/(app)/tasks`, the `Tasks` item in navigation, the task section of the dashboard and `e2e/tasks.spec.ts`. (This repository has already removed its demo; the product features follow [docs/architecture.md](docs/architecture.md).)
-
 ## AI coding agents
 
 Claude Code, Codex, Antigravity and OpenCode share one set of rules and skills: `AGENTS.md` (entry point), `docs/ai/rules/` (rules), `.agents/skills/` (skills). Usage and maintenance: [docs/ai/README.md](docs/ai/README.md).
@@ -173,7 +121,7 @@ Claude Code, Codex, Antigravity and OpenCode share one set of rules and skills: 
 pnpm build && pnpm start
 ```
 
-> **Authentication (fail-closed):** the template doesn't pick a sign-in provider for you. In `API_MODE=rest`, until you implement `resolveSession()` in `src/lib/auth-provider.ts`, every page shows "Sign-in required", every mutation is refused, and **no request reaches the backend**. See [docs/api-integration.md](docs/api-integration.md), section "Authentication". Demo mode needs no sign-in.
+> **Authentication (fail-closed)** The local ZITADEL integration resolves sessions in `src/lib/auth-provider.ts`. REST calls require a live server-side session. See [Authentication](docs/api-integration.md#8-authentication).
 
 - Demo mode keeps data in server memory: it is **lost on restart** and **not shared between instances**. Production must use `API_MODE=rest`.
 - Server Action errors are logged on the server. Hook up an error reporter (Sentry, Datadog...) in `src/lib/action-result.ts` and `src/app/(app)/error.tsx`.
