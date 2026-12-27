@@ -16,6 +16,8 @@ import (
 // SuiteIntakeGuidance runs the intake and guidance contracts.
 func SuiteIntakeGuidance(t *testing.T, newBundle Factory) {
 	t.Helper()
+	t.Run("split and convert race", func(t *testing.T) { raceAssignment(t, newBundle) })
+	t.Run("assignment lifecycle", func(t *testing.T) { assignmentContract(t, newBundle) })
 	t.Run("intake lifecycle", func(t *testing.T) { intakeContract(t, newBundle) })
 	t.Run("guidance lifecycle", func(t *testing.T) { guidanceContract(t, newBundle) })
 }

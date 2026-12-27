@@ -13,12 +13,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"leonx.me/matter-control/internal/core/domain/matter"
 	"leonx.me/matter-control/internal/core/port"
+	"leonx.me/matter-control/internal/core/service"
 )
 
 type gwAxes struct {
@@ -33,7 +35,16 @@ func axesOf(v matter.WorkItemView) gwAxes {
 	return gwAxes{string(v.Item.Execution), ver, string(v.Item.Dependency), string(v.Timing.State), string(v.Attention.State)}
 }
 
+type gwProof struct {
+	EvidenceID, VersionID string
+}
+type gwReadback struct {
+	GridTotal, ControlTotal, ExportTotal int
+	MatterRevision                       int64
+	Proof                                []gwProof
+}
 type gwRow struct {
+	PreRead, PostRead            gwReadback
 	Workflow, AC, Stage, Variant string
 	Actor, ActorRole             string
 	Subject                      string
@@ -70,13 +81,13 @@ func (l *gwLedger) flush() {
 		return
 	}
 	if err := os.MkdirAll(dir, 0o750); err != nil { //nolint:gosec // operator-chosen evidence directory for test runs
-		l.t.Logf("ledger dir: %v", err)
+		l.t.Errorf("ledger dir: %v", err)
 		return
 	}
 	b, _ := json.MarshalIndent(l.rows, "", "  ") // skip: plain structs always marshal
 	name := strings.NewReplacer(" ", "_", "/", "_").Replace(l.t.Name())
 	if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("%s-%s.json", name, l.store)), b, 0o600); err != nil { //nolint:gosec // operator-chosen evidence directory for test runs
-		l.t.Logf("ledger write: %v", err)
+		l.t.Errorf("ledger write: %v", err)
 	}
 }
 
@@ -90,15 +101,62 @@ func (l *gwLedger) maxSeq() int64 {
 	return m
 }
 
+// A separate scoped reader checks the grid, room and export at the same Matter revision.
+// Only identifiers and counts enter the ledger, never titles, attachment bytes or addresses.
+func (l *gwLedger) readback(v matter.WorkItemView) gwReadback {
+	e := l.e
+	t := l.t
+	t.Helper()
+	reader, id := e.viewer.String(), e.m.String()
+	grid, err := e.work.ListWorkItems(e.ctx, port.ListWorkItemsQuery{ActorID: reader, MatterID: id, Limit: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	room, err := e.ctl.ControlRoom(e.ctx, port.ControlRoomQuery{ActorID: reader, MatterID: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := service.NewDataOpsService(e.b.Store.(port.WorkspaceStore), kitIDs{}, nil)
+	export, err := data.Export(e.ctx, port.ExportQuery{ActorID: reader, MatterID: id, Format: "csv"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if grid.Total != room.State.Total || len(export.Rows) != grid.Total+1 || grid.Revision != room.Revision || export.Revision != grid.Revision {
+		t.Fatalf("inconsistent scoped readback grid=%d room=%d export=%d", grid.Total, room.State.Total, len(export.Rows)-1)
+	}
+	if !slices.ContainsFunc(grid.Items, func(g matter.WorkItemView) bool {
+		return g.Item.ID == v.Item.ID && axesOf(g) == axesOf(v) && g.Item.Revision == v.Item.Revision
+	}) {
+		t.Fatal("checkpoint missing from scoped grid")
+	}
+	if !slices.ContainsFunc(export.Rows, func(r []string) bool {
+		return len(r) == 10 && r[0] == v.Item.ID.String() && r[6] == string(v.Item.Execution) && r[7] == string(v.Item.Dependency) && r[8] == string(v.Item.Verification) && r[9] == fmt.Sprint(v.Item.Revision)
+	}) {
+		t.Fatal("checkpoint missing from scoped export")
+	}
+	out := gwReadback{GridTotal: grid.Total, ControlTotal: room.State.Total, ExportTotal: len(export.Rows) - 1, MatterRevision: grid.Revision, Proof: []gwProof{}}
+	for _, proof := range e.checklist(v.Item.ID).Evidence {
+		ref := gwProof{EvidenceID: proof.ID.String()}
+		if proof.VersionID != nil {
+			ref.VersionID = proof.VersionID.String()
+		}
+		out.Proof = append(out.Proof, ref)
+	}
+	slices.SortFunc(out.Proof, func(a, b gwProof) int { return strings.Compare(a.EvidenceID, b.EvidenceID) })
+	return out
+}
+
 // cp runs one checkpoint: it captures the subject's axes and revision before and after `do`, and the
 // history events the step recorded, and returns the after-state item view.
 func (l *gwLedger) cp(stage, variant string, actor matter.ActorID, role string, subject matter.NodeID, do func()) matter.WorkItemView {
 	l.t.Helper()
 	before := l.e.detail(subject).View
+	pre := l.readback(before)
 	seq0 := l.maxSeq()
 	do()
 	after := l.e.detail(subject).View
 	row := gwRow{
+		PreRead: pre, PostRead: l.readback(after),
 		Workflow: l.name, AC: l.ac, Stage: stage, Variant: variant, Actor: actor.String(), ActorRole: role, Subject: subject.String(),
 		PreRevision: before.Item.Revision, PostRevision: after.Item.Revision, Before: axesOf(before), After: axesOf(after),
 		ProofEpoch: after.Item.ProofEpoch, FirstSeq: seq0 + 1, LastSeq: l.maxSeq(),
@@ -114,8 +172,14 @@ func (l *gwLedger) cp(stage, variant string, actor matter.ActorID, role string, 
 
 // refused asserts a denial changed nothing: same revision, no new history, no new submission.
 func (l *gwLedger) refused(label string, subject matter.NodeID, do func() error, code string) {
+	l.refusedEditor("EDITOR", label, subject, do, code)
+}
+
+func (l *gwLedger) refusedEditor(role, label string, subject matter.NodeID, do func() error, code string) {
 	l.t.Helper()
-	rev, seq := l.e.detail(subject).View.Item.Revision, l.maxSeq()
+	before := l.e.detail(subject).View
+	pre := l.readback(before)
+	rev, seq := before.Item.Revision, l.maxSeq()
 	err := do()
 	if err == nil {
 		l.t.Fatalf("%s: expected a refusal", label)
@@ -126,7 +190,12 @@ func (l *gwLedger) refused(label string, subject matter.NodeID, do func() error,
 	if l.e.detail(subject).View.Item.Revision != rev || l.maxSeq() != seq {
 		l.t.Fatalf("%s: a refused command left a revision or a history event", label)
 	}
-	l.rows = append(l.rows, gwRow{Workflow: l.name, AC: l.ac, Stage: label, Variant: "denied", Subject: subject.String(), PreRevision: rev, PostRevision: rev, Note: err.Error()})
+	after := l.e.detail(subject).View
+	post := l.readback(after)
+	if pre.MatterRevision != post.MatterRevision || !slices.Equal(pre.Proof, post.Proof) {
+		l.t.Fatal("refused command changed proof or Matter revision")
+	}
+	l.rows = append(l.rows, gwRow{Workflow: l.name, AC: l.ac, Stage: label, Variant: "denied", Actor: l.e.editor.String(), ActorRole: role, Subject: subject.String(), PreRevision: rev, PostRevision: rev, Before: axesOf(before), After: axesOf(after), PreRead: pre, PostRead: post, Note: err.Error()})
 }
 
 func needAxes(t *testing.T, label string, got, want gwAxes) {
@@ -161,6 +230,9 @@ func SuiteGW(t *testing.T, newBundle Factory) {
 	t.Run("GW-03 alternates: no supplement, rejection and closure, revoked rights, stale stage", func(t *testing.T) { gw03Alternates(t, newBundle) })
 	t.Run("GW-01 Transaction (AC-161): approval to post-closing", func(t *testing.T) { gw01(t, newBundle) })
 	t.Run("GW-02 Due Diligence (AC-162): request to resolution", func(t *testing.T) { gw02(t, newBundle) })
+	for _, variant := range []string{"no gap", "expired proof", "wrong matter"} {
+		t.Run("GW-02 "+variant, func(t *testing.T) { gw02Alternate(t, newBundle, variant) })
+	}
 }
 
 func gw03(t *testing.T, newBundle Factory) {
@@ -362,15 +434,21 @@ func gw03(t *testing.T, newBundle Factory) {
 	if got := f.get().OutcomeVerification; got != matter.OutcomePending {
 		t.Fatalf("the filing says its outcome is pending, not verified: %s", got)
 	}
-	if _, err := e.ev.AddClaim(e.ctx, port.AddClaimCmd{ActorID: e.editor.String(), MatterID: e.m.String(), EvidenceID: outcome1, CriterionID: outC.String()}); err != nil {
-		t.Fatal(err)
-	}
-	mustCode(t, "the submitter never accepts the outcome", errOf(e.assess(e.editor, f.filingID, e.claimOf(f.filingID, outC).Claim.ID, "ACCEPTED")), "not-verifier")
+	l.cp("Approval", "outcome claim", e.editor, "EDITOR", f.filingID, func() {
+		if _, err := e.ev.AddClaim(e.ctx, port.AddClaimCmd{ActorID: e.editor.String(), MatterID: e.m.String(), EvidenceID: outcome1, CriterionID: outC.String()}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	l.refused("Submitter accepting outcome", f.filingID, func() error {
+		return errOf(e.assess(e.editor, f.filingID, e.claimOf(f.filingID, outC).Claim.ID, "ACCEPTED"))
+	}, "not-verifier")
 	e.state("outcome claimed but not independently accepted", f.filingID, matter.VerificationPartiallyVerified)
-	if _, err := e.assess(e.reviewer, f.filingID, e.claimOf(f.filingID, outC).Claim.ID, "ACCEPTED"); err != nil {
-		t.Fatal(err)
-	}
-	e.state("independent outcome acceptance", f.filingID, matter.VerificationVerified)
+	post = l.cp("Approval", "independent outcome verification", e.reviewer, "EDITOR (designated verifier)", f.filingID, func() {
+		if _, err := e.assess(e.reviewer, f.filingID, e.claimOf(f.filingID, outC).Claim.ID, "ACCEPTED"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	needAxes(t, "Outcome verified", axesOf(post), gwAxes{Execution: "COMPLETED", Verification: "VERIFIED"})
 	if got := f.get().OutcomeVerification; got != matter.OutcomeAccepted {
 		t.Fatalf("an accepted outcome is reported as such: %s", got)
 	}

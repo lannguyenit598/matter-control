@@ -29,3 +29,7 @@ All mutations must satisfy RULE-017/018/019 and [permissions](permission-matrix.
 | RULE-021 | APPROVED_BY_PO / OBD-04 | Next Action candidates are visible assigned Actions that are NOT_STARTED/IN_PROGRESS and dependency READY. WAITING actions belong to Waiting On; explicit follow-up Action may be actionable. Order critical-chain first, then due ascending (no due last), then stable ID. Show reason/owner; no candidate means explain missing assignment, waiting or blocker instead of inventing work. Human choice may differ without changing dependency truth. |
 
 Acceptance references and rule decisions are indexed in [traceability](../ai-sdlc/requirements-traceability.md). Proposal rejection requires updating impacted FR/US/AC/state/workflow sections together before implementation.
+
+## Standard contract pilot (PL01–21)
+
+RULE-006, RULE-011, RULE-013 and RULE-016 through RULE-020 still apply. One pending request has one disposition. Splitting preserves its provenance and never verifies work. An approved neutral brief is tied to its exact inputs and D1 appointment. A stale decision invalidates the entire D2 batch. An editor cannot verify their own change. Only the OWNER approves the exact D3 recipient and file set. Actual sending is a separate human record. Changes preserve prior evidence and require renewed approval. Package access follows N01 and T06 in the permission matrix. Unknown permissions allow manual processing only. No automatic AI processing or delivery is authorized.

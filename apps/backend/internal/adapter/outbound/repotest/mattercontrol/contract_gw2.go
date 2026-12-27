@@ -1,6 +1,7 @@
 package mattercontrol
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -92,7 +93,7 @@ func gw03Alternates(t *testing.T, newBundle Factory) {
 		if err := w1.revokeMatter(e.owner, e.m, e.editor, w1.matterRevision(e.owner, e.wsID, e.m)); err != nil {
 			t.Fatal(err)
 		}
-		l.refused("Stage update after access was revoked", f.filingID, func() error {
+		l.refusedEditor("REVOKED EDITOR", "Stage update after access was revoked", f.filingID, func() error {
 			_, err := e.fil.Advance(e.ctx, port.AdvanceFilingCmd{ActorID: e.editor.String(), MatterID: e.m.String(), FilingID: f.filingID.String(), ExpectedRevision: f.get().View.Item.Revision, To: "SIGNATURE"})
 			return err
 		}, "")
@@ -179,28 +180,57 @@ func gw01(t *testing.T, newBundle Factory) {
 	}
 
 	// Signature: components observed on the exact version; partial until every component is proven.
-	sigC, _ := e.criterion(agreement.ID, port.CriterionInput{Title: "Seller signature", Mandatory: true, Rule: "NONE"})
-	buyerC, _ := e.criterion(agreement.ID, port.CriterionInput{Title: "Buyer signature", Mandatory: true, Rule: "NONE"})
+	sigC, _ := e.criterion(agreement.ID, port.CriterionInput{Title: "Seller signature", Mandatory: true, Rule: "CURRENT_AUTHORITATIVE", DocumentID: doc.Document.ID.String()})
+	buyerC, _ := e.criterion(agreement.ID, port.CriterionInput{Title: "Buyer signature", Mandatory: true, Rule: "CURRENT_AUTHORITATIVE", DocumentID: doc.Document.ID.String()})
 	accept(agreement.ID, curC, v3.String())
 	if _, err := e.ev.RecordSignature(e.ctx, port.RecordSignatureCmd{ActorID: e.editor.String(), MatterID: e.m.String(), Version: v3.String(), Signer: "Seller", SignedAt: "2026-06-15T09:00:00+07:00"}); err != nil {
 		t.Fatal(err)
 	}
-	post = l.cp("Signature", "seller only", e.reviewer, "EDITOR (designated verifier)", agreement.ID, func() { accept(agreement.ID, sigC, "") })
-	if post.Item.Verification == matter.VerificationVerified || post.Item.Execution != matter.ExecutionNotStarted {
-		t.Fatalf("partial signatures: partial proof, no completion: %+v", post.Item)
+	buyer, err := e.work.CreateParty(e.ctx, port.CreatePartyCmd{ActorID: e.editor.String(), MatterID: e.m.String(), Name: "Buyer", Kind: "EXTERNAL", Contact: "buyer@example.test"})
+	if err != nil {
+		t.Fatal(err)
 	}
-	post = l.cp("Signature", "buyer", e.reviewer, "EDITOR (designated verifier)", agreement.ID, func() { accept(agreement.ID, buyerC, "") })
-	needAxes(t, "Signature complete", axesOf(post), gwAxes{Verification: "VERIFIED", Execution: "NOT_STARTED"})
+	if _, err := e.work.UpdateWorkItem(e.ctx, port.UpdateWorkItemCmd{ActorID: e.editor.String(), MatterID: e.m.String(), ItemID: agreement.ID.String(), ExpectedRevision: e.rev(agreement.ID), Owner: port.OptString{Set: true, Value: e.editor.String()}}); err != nil {
+		t.Fatal(err)
+	}
+	l.cp("Signature", "await buyer", e.editor, "EDITOR", agreement.ID, func() {
+		e.mustTransition(e.editor, agreement.ID, "WAITING", func(c *port.TransitionExecutionCmd) {
+			c.WaitingPartyID, c.WaitingCondition = buyer.ID.String(), "Buyer signature on the authoritative agreement"
+		})
+	})
+	post = l.cp("Signature", "seller only", e.reviewer, "EDITOR (designated verifier)", agreement.ID, func() { accept(agreement.ID, sigC, v3.String()) })
+	needAxes(t, "Signature outstanding", axesOf(post), gwAxes{Verification: "PARTIALLY_VERIFIED", Execution: "WAITING"})
+	payment, transfer := e.requirement("Payment confirmed"), e.requirement("Transfer recorded")
+	for _, link := range [][2]matter.NodeID{{agreement.ID, payment.ID}, {payment.ID, transfer.ID}} {
+		if _, err := e.addDep(e.owner, link[0], link[1], "PROOF"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	blocked := func(label string, id matter.NodeID) {
+		l.refused(label, id, func() error {
+			_, err := e.transition(e.editor, id, "COMPLETED", func(c *port.TransitionExecutionCmd) { c.Reason, c.CompletedAt = "blocked completion", past() })
+			return err
+		}, "dependency-blocked")
+	}
+	blocked("Payment without buyer signature", payment.ID)
+	l.cp("Signature", "buyer observation", e.editor, "EDITOR", agreement.ID, func() {
+		if _, err := e.ev.RecordSignature(e.ctx, port.RecordSignatureCmd{ActorID: e.editor.String(), MatterID: e.m.String(), Version: v3.String(), Signer: "Buyer", SignedAt: "2026-06-15T09:05:00+07:00"}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	post = l.cp("Signature", "buyer", e.reviewer, "EDITOR (designated verifier)", agreement.ID, func() { accept(agreement.ID, buyerC, v3.String()) })
+	needAxes(t, "Signature complete", axesOf(post), gwAxes{Verification: "VERIFIED", Execution: "WAITING"})
 
 	// Payment and Transfer: attested completion and verification stay apart; nothing is inferred between steps.
-	payment, transfer := e.requirement("Payment confirmed"), e.requirement("Transfer recorded")
+	l.cp("Signature", "attested agreement", e.editor, "EDITOR", agreement.ID, func() { done(e.editor, agreement.ID) })
 	payC, _ := e.criterion(payment.ID, port.CriterionInput{Title: "Payment confirmation", Mandatory: true, Rule: "NONE"})
 	trC, _ := e.criterion(transfer.ID, port.CriterionInput{Title: "Transfer checklist", Mandatory: true, Rule: "NONE"})
 	post = l.cp("Payment", "completion without proof", e.editor, "EDITOR", payment.ID, func() { done(e.editor, payment.ID) })
 	needAxes(t, "Payment completed without proof", axesOf(post), gwAxes{Execution: "COMPLETED", Verification: "UNVERIFIED"})
+	blocked("Transfer without payment proof", transfer.ID)
+	l.cp("Payment", "verification", e.reviewer, "EDITOR (designated verifier)", payment.ID, func() { accept(payment.ID, payC, "") })
 	post = l.cp("Transfer", "completion without proof", e.editor, "EDITOR", transfer.ID, func() { done(e.editor, transfer.ID) })
 	needAxes(t, "Transfer: payment and signatures prove nothing here", axesOf(post), gwAxes{Execution: "COMPLETED", Verification: "UNVERIFIED"})
-	l.cp("Payment", "verification", e.reviewer, "EDITOR (designated verifier)", payment.ID, func() { accept(payment.ID, payC, "") })
 	l.cp("Transfer", "verification", e.reviewer, "EDITOR (designated verifier)", transfer.ID, func() { accept(transfer.ID, trC, "") })
 
 	// Closing: a milestone with no prerequisites is unassessed; READY only when every declared one is
@@ -225,10 +255,21 @@ func gw01(t *testing.T, newBundle Factory) {
 		}
 		return v
 	}
-	done(e.editor, agreement.ID) // execution is attested separately from the proof it already has
-	closing := setPrereq(approval.ID, agreement.ID, payment.ID, transfer.ID)
+	var closing matter.MilestoneView
+	l.cp("Closing", "evaluate prerequisites", e.owner, "OWNER", approval.ID, func() {
+		closing = setPrereq(approval.ID, agreement.ID, payment.ID, transfer.ID)
+	})
 	if closing.Status.State != matter.MilestoneReady || closing.Status.Satisfied != 4 {
 		t.Fatalf("every explicit prerequisite satisfied: %+v", closing.Status)
+	}
+	f := e.newFiling(false)
+	f.toReview()
+	l.cp("Filing", "approval after closing", e.editor, "EDITOR", f.filingID, func() {
+		f.must("APPROVAL", func(c *port.AdvanceFilingCmd) { c.EvidenceIDs = []string{f.evidence("clearance")} })
+	})
+	filing := f.get()
+	if len(filing.Submissions) != 1 || filing.View.Item.Execution != matter.ExecutionCompleted {
+		t.Fatal("missing approved filing")
 	}
 	// Reopen an upstream verified Requirement after closing: recompute, keep the history.
 	post = l.cp("Closing", "reopen upstream", e.owner, "OWNER", approval.ID, func() {
@@ -257,9 +298,36 @@ func gw01(t *testing.T, newBundle Factory) {
 		t.Fatal(err)
 	}
 	grid := e.detail(handover.ID).View.Item
-	if room.State.Total != 6 || grid.Verification != matter.VerificationVerified || grid.Execution != matter.ExecutionCompleted {
+	if len(f.get().Submissions) != 1 || f.get().View.Item.Revision != filing.View.Item.Revision {
+		t.Fatal("reopening erased the filing history")
+	}
+	if room.State.Total != 8 || grid.Verification != matter.VerificationVerified || grid.Execution != matter.ExecutionCompleted {
 		t.Fatalf("Grid and Control Room agree at the boundary: total=%d grid=%+v", room.State.Total, grid)
 	}
+	// A replacement cannot inherit either signature from the previously authoritative version.
+	v4 := e.version(doc.Document.ID.String(), sum(4))
+	replacement := e.preview(doc.Document.ID.String(), v4)
+	post = l.cp("Document", "replace signed agreement", e.owner, "OWNER", agreement.ID, func() {
+		if _, err := e.promote(e.owner, doc.Document.ID.String(), v4, v3.String(), replacement.Document.Revision, "new agreement", replacement.ImpactToken); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if post.Item.Verification == matter.VerificationVerified {
+		t.Fatal("replacement inherited verification")
+	}
+	stale := 0
+	for _, c := range e.checklist(agreement.ID).Result.Criteria {
+		if c.Criterion.ID == sigC || c.Criterion.ID == buyerC {
+			if c.Satisfied || c.Reason != matter.CriterionStaleVersion {
+				t.Fatalf("signature must be stale after replacement: %s", c.Reason)
+			}
+			stale++
+		}
+	}
+	if stale != 2 {
+		t.Fatal("missing signature criteria")
+	}
+
 }
 
 // gw02 walks Request → Document → Review → Gap → Finding → Follow-Up → Resolution with typed records:
@@ -278,6 +346,10 @@ func gw02(t *testing.T, newBundle Factory) {
 	request := e.action(e.editor, "Send the document request list")
 	review := e.requirement("Review the data room")
 	gapR := e.requirement("Resolve the open IP assignment")
+	dependent := e.action(e.editor, "Release the diligence report")
+	if _, err := e.addDep(e.owner, review.ID, dependent.ID, "PROOF"); err != nil {
+		t.Fatal(err)
+	}
 	provider, err := e.work.CreateParty(e.ctx, port.CreatePartyCmd{ActorID: e.editor.String(), MatterID: e.m.String(), Name: "Seller counsel", Kind: "EXTERNAL", Contact: "counsel@seller.test"})
 	if err != nil {
 		t.Fatal(err)
@@ -304,11 +376,13 @@ func gw02(t *testing.T, newBundle Factory) {
 	}
 
 	// Review: U2 reviews independently; a rejection stays visible and non-satisfying.
-	if _, err := e.submit(e.editor, func(s *port.SubmitEvidenceCmd) {
-		s.Reference, s.VersionID, s.Claims = "", v2.String(), []string{revC.String(), ipC.String()}
-	}); err != nil {
-		t.Fatal(err)
-	}
+	l.cp("Document", "received response", e.editor, "EDITOR", review.ID, func() {
+		if _, err := e.submit(e.editor, func(s *port.SubmitEvidenceCmd) {
+			s.Reference, s.VersionID, s.Claims = "", v2.String(), []string{revC.String(), ipC.String()}
+		}); err != nil {
+			t.Fatal(err)
+		}
+	})
 	asm := func(crit matter.CriterionID, verdict string) {
 		k := e.claimOf(review.ID, crit)
 		if _, err := e.ev.Assess(e.ctx, port.AssessCmd{ActorID: e.reviewer.String(), MatterID: e.m.String(), ClaimID: k.Claim.ID.String(),
@@ -356,18 +430,22 @@ func gw02(t *testing.T, newBundle Factory) {
 	})
 	needAxes(t, "Follow-up waiting", axesOf(post), gwAxes{Execution: "WAITING", Dependency: "READY"})
 
+	needAxes(t, "Rejected component blocks release", axesOf(e.detail(dependent.ID).View), gwAxes{Dependency: "BLOCKED"})
 	// Resolution: supplemental proof, independent assessment, then an explicit attestation of the outcome.
-	if _, err := e.submit(e.editor, func(s *port.SubmitEvidenceCmd) {
-		s.Reference, s.Claims = "assignment-2019-executed", []string{ipC.String()}
-	}); err != nil {
-		t.Fatal(err)
-	}
-	k := e.claimOf(review.ID, ipC)
-	if _, err := e.ev.Assess(e.ctx, port.AssessCmd{ActorID: e.reviewer.String(), MatterID: e.m.String(), ClaimID: k.Claim.ID.String(),
-		ExpectedSubjectEpoch: e.detail(review.ID).View.Item.ProofEpoch, Verdict: "ACCEPTED", Rationale: "supplemental proof valid", ExpectedAssessmentID: e.seen(review.ID, k.Claim.ID)}); err != nil {
-		t.Fatal(err)
-	}
-	post = e.detail(review.ID).View
+	l.cp("Resolution", "supplement", e.editor, "EDITOR", review.ID, func() {
+		if _, err := e.submit(e.editor, func(s *port.SubmitEvidenceCmd) {
+			s.Reference, s.Claims = "assignment-2019-executed", []string{ipC.String()}
+		}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	post = l.cp("Resolution", "supplement verified", e.reviewer, "EDITOR (designated verifier)", review.ID, func() {
+		k := e.claimOf(review.ID, ipC)
+		if _, err := e.ev.Assess(e.ctx, port.AssessCmd{ActorID: e.reviewer.String(), MatterID: e.m.String(), ClaimID: k.Claim.ID.String(),
+			ExpectedSubjectEpoch: e.detail(review.ID).View.Item.ProofEpoch, Verdict: "ACCEPTED", Rationale: "supplemental proof valid", ExpectedAssessmentID: e.seen(review.ID, k.Claim.ID)}); err != nil {
+			t.Fatal(err)
+		}
+	})
 	needAxes(t, "Resolution proof", axesOf(post), gwAxes{Verification: "VERIFIED", Execution: "NOT_STARTED"})
 	if post.Item.Execution == matter.ExecutionCompleted {
 		t.Fatal("verification alone never completes work")
@@ -375,6 +453,7 @@ func gw02(t *testing.T, newBundle Factory) {
 	l.cp("Resolution", "follow-up completed", e.editor, "EDITOR", followUp.ID, func() { done(e.editor, followUp.ID) })
 	post = l.cp("Resolution", "attest the outcome", e.editor, "EDITOR", review.ID, func() { done(e.editor, review.ID) })
 	needAxes(t, "Resolution attested", axesOf(post), gwAxes{Execution: "COMPLETED", Verification: "VERIFIED"})
+	needAxes(t, "Verified resolution permits release", axesOf(e.detail(dependent.ID).View), gwAxes{Dependency: "READY"})
 	// Readback: the finding and the gap lineage remain; the history shows the follow-up wait.
 	found := false
 	for _, ev := range e.events() {
@@ -406,4 +485,70 @@ func (e *w2Env) milestoneRevision(id string) int64 { return e.milestoneView(id).
 
 func (e *w2Env) milestoneStatus(id matter.MilestoneID) matter.MilestoneStatus {
 	return e.milestoneView(id.String()).Status
+}
+
+func gw02Alternate(t *testing.T, newBundle Factory, variant string) {
+	e := newW2Env(t, newBundle)
+	e.ensureReviewer()
+	l := newGWLedger(t, e, "GW-02", "AC-162")
+	review := e.requirement("Review the independent response")
+	crit, _ := e.criterion(review.ID, port.CriterionInput{Title: "Response received", Mandatory: true, Rule: "NONE"})
+	if variant == "wrong matter" {
+		w := w1Env{t: t, ws: e.ws, ctx: e.ctx}
+		other := w.mustMatter(e.owner, e.wsID, "Separate transaction").MatterID
+		d, err := e.ev.CreateDocument(e.ctx, port.CreateDocumentCmd{ActorID: e.owner.String(), MatterID: other.String(), IdempotencyKey: newKey(), RequestHash: anyHash, Name: "Other response"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, err := e.ev.AddVersion(e.ctx, port.AddVersionCmd{ActorID: e.owner.String(), MatterID: other.String(), DocumentID: d.ID, IdempotencyKey: newKey(), RequestHash: anyHash, Filename: "other.pdf", MediaType: "application/pdf", Ref: port.ObjectRef{SHA256: sum(5), Size: 10}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		l.refused("Wrong Matter response", review.ID, func() error {
+			_, err := e.submit(e.editor, func(s *port.SubmitEvidenceCmd) {
+				s.Reference, s.VersionID, s.Claims = "", v.ID, []string{crit.String()}
+			})
+			if !errors.Is(err, port.ErrNotFound) {
+				t.Fatalf("foreign version: %v", err)
+			}
+			return err
+		}, "")
+		return
+	}
+	version := e.version(e.document("Response").Document.ID.String(), sum(3)).String()
+	l.cp("Document", variant, e.editor, "EDITOR", review.ID, func() {
+		if _, err := e.submit(e.editor, func(s *port.SubmitEvidenceCmd) {
+			s.Reference, s.VersionID, s.Claims = "", version, []string{crit.String()}
+			if variant == "expired proof" {
+				now := time.Now().UTC()
+				s.ValidFrom, s.ValidUntil = now.Add(-48*time.Hour).Format(time.RFC3339), now.Add(-24*time.Hour).Format(time.RFC3339)
+			}
+		}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	post := l.cp("Review", variant, e.reviewer, "EDITOR (designated verifier)", review.ID, func() {
+		k := e.claimOf(review.ID, crit).Claim.ID
+		if _, err := e.ev.Assess(e.ctx, port.AssessCmd{ActorID: e.reviewer.String(), MatterID: e.m.String(), ClaimID: k.String(), ExpectedSubjectEpoch: e.detail(review.ID).View.Item.ProofEpoch, Verdict: "ACCEPTED", Rationale: "checked contents", AssessedVersionID: version, ExpectedAssessmentID: e.seen(review.ID, k)}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if variant == "expired proof" {
+		needAxes(t, variant, axesOf(post), gwAxes{Verification: "UNVERIFIED"})
+		if c := e.checklist(review.ID).Result.Criteria[0]; c.Satisfied || c.Reason != matter.CriterionExpired {
+			t.Fatalf("expired response: %v", c.Reason)
+		}
+		return
+	}
+	post = l.cp("Resolution", variant, e.editor, "EDITOR", review.ID, func() {
+		e.mustTransition(e.editor, review.ID, "COMPLETED", func(c *port.TransitionExecutionCmd) {
+			c.Reason, c.CompletedAt = "no gap", time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)
+		})
+	})
+	needAxes(t, variant, axesOf(post), gwAxes{Execution: "COMPLETED", Verification: "VERIFIED"})
+	for _, ev := range e.events() {
+		if ev.Type == "context.created" {
+			t.Fatal("no finding expected for complete response")
+		}
+	}
 }

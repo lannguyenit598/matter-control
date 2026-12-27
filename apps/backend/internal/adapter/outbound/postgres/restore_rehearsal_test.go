@@ -211,6 +211,28 @@ func readbackRestore(t *testing.T, dsn, objectDir, outPath string) {
 		}
 		entry["filings"] = filings
 
+		assignments, err := service.NewContractIntakes(work, objs).ListAssignments(ctx, port.ListIntakeQuery{ActorID: m.owner, MatterID: m.matterID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		required := map[string]string{}
+		for _, a := range assignments {
+			for _, r := range a.History {
+				if r.Operation == "sent" {
+					idx := r.Dispatch.ApprovalRevision - 1
+					if idx < 0 || idx >= int64(len(a.History)) || a.History[idx].Operation != "approve-dispatch" || !a.History[idx].Dispatch.SameEnvelope(r.Dispatch) || r.Dispatch.Channel == "" {
+						t.Fatal("missing or inconsistent dispatch approval")
+					}
+					if !a.D1Approved || a.Round.Status != "compare" || len(a.CurrentDecisions()) == 0 || len(r.Dispatch.Files) != len(r.Dispatch.Hashes) {
+						t.Fatal("incomplete dispatch chain")
+					}
+					for n, id := range r.Dispatch.Files {
+						required[id] = r.Dispatch.Hashes[n]
+					}
+				}
+			}
+		}
+		entry["assignments"] = scrub(t, assignments)
 		// Every document and every version's exact bytes, read to EOF through the service.
 		var docs []any
 		drows, err := pool.Query(ctx, `SELECT id::text FROM documents WHERE matter_id = $1 ORDER BY id`, m.matterID)
@@ -245,6 +267,9 @@ func readbackRestore(t *testing.T, dsn, objectDir, outPath string) {
 					sum := hex.EncodeToString(h.Sum(nil))
 					item["content"] = map[string]any{"bytes": n, "sha256": sum, "matches": cerr == nil && sum == v.SHA256}
 					objectsChecked++
+					if digest, ok := required[v.ID.String()]; ok && digest == sum && cerr == nil {
+						delete(required, v.ID.String())
+					}
 					if cerr != nil || sum != v.SHA256 {
 						objectFailures++
 					}
@@ -254,6 +279,7 @@ func readbackRestore(t *testing.T, dsn, objectDir, outPath string) {
 			sort.Slice(vs, func(i, j int) bool { return vs[i]["id"].(string) < vs[j]["id"].(string) })
 			docs = append(docs, map[string]any{"detail": scrub(t, d), "versions": vs})
 		}
+		objectFailures += len(required)
 		entry["documents"] = docs
 		report[m.matterID] = entry
 	}

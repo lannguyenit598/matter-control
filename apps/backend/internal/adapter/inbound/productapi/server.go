@@ -36,29 +36,30 @@ const (
 
 // Deps are the inbound ports and identity collaborators the adapter needs.
 type Deps struct {
-	Workspaces           port.WorkspaceService
-	Matters              port.MatterService
-	Work                 port.WorkService
-	Search               port.SearchService
-	Evidence             port.EvidenceService
-	Filings              port.FilingService
-	Control              port.ControlService
-	Review               port.ReviewService
-	SavedViews           port.SavedViewService
-	Playbooks            port.PlaybookService
-	TermSheets           port.TermSheetService
-	Intakes              port.IntakeService
-	Guidances            port.GuidanceService
-	Notifications        port.NotificationService
-	Mail                 port.MailService
-	Forms                port.FormService
-	Metrics              port.MetricsService
-	DataOps              port.DataOpsService
-	DataOpsCodec         port.SheetCodec
-	Verifier             port.TokenVerifier
-	Identities           port.IdentityResolver
-	LocalPeopleDirectory bool
-	Logger               *slog.Logger
+	Workspaces            port.WorkspaceService
+	Matters               port.MatterService
+	Work                  port.WorkService
+	Search                port.SearchService
+	Evidence              port.EvidenceService
+	Filings               port.FilingService
+	Control               port.ControlService
+	Review                port.ReviewService
+	SavedViews            port.SavedViewService
+	Playbooks             port.PlaybookService
+	TermSheets            port.TermSheetService
+	Intakes               port.IntakeService
+	ContractReviewEnabled func(string) bool
+	Guidances             port.GuidanceService
+	Notifications         port.NotificationService
+	Mail                  port.MailService
+	Forms                 port.FormService
+	Metrics               port.MetricsService
+	DataOps               port.DataOpsService
+	DataOpsCodec          port.SheetCodec
+	Verifier              port.TokenVerifier
+	Identities            port.IdentityResolver
+	LocalPeopleDirectory  bool
+	Logger                *slog.Logger
 	// Ready returns an error when the pod must not receive traffic; nil = always ready.
 	Ready           func(ctx context.Context) error
 	RequestTimeout  time.Duration
@@ -184,6 +185,13 @@ func NewServer(d Deps) *echo.Echo {
 	v1.GET("/matters/:id/intake/:intakeId", s.getIntake)
 	v1.POST("/matters/:id/intake/:intakeId/decline", s.declineIntake)
 	v1.POST("/matters/:id/intake/:intakeId/conversion", s.convertIntake)
+	v1.POST("/matters/:id/intake/:intakeId/assignments", s.changeAssignment)
+	v1.GET("/review-packages/:packageId", s.readPackage)
+	v1.GET("/review-packages/:packageId/files/:versionId", s.reviewFile)
+	v1.POST("/review-packages/:packageId/:operation", s.submitReview)
+	v1.GET("/matters/:id/legal-assignments", s.listAssignments)
+	v1.GET("/matters/:id/legal-assignments/:assignmentId", s.getAssignment)
+	v1.POST("/matters/:id/legal-assignments/:assignmentId/:operation", s.changeAssignment)
 	v1.GET("/matters/:id/guidance", s.listGuidance)
 	v1.POST("/matters/:id/guidance", s.createGuidance)
 	v1.POST("/matters/:id/guidance/:docId/revisions", s.addGuidanceDraft)

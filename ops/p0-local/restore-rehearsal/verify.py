@@ -54,6 +54,9 @@ def summary_errors(summary):
         return ["summary must be an object"]
     required = {
         "census": "IDENTICAL",
+        "source_access": "DISABLED",
+        "object_archive": "VERIFIED",
+        "contract_send": "VERIFIED",
         "objects": "IDENTICAL",
         "marker_in_source": "1",
         "marker_in_restore": "0",

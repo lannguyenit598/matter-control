@@ -40,3 +40,11 @@ Start with a Server Component. If a browser needs fresh results while typing or 
 [resolveSession](../src/lib/auth-provider.ts) reads the opaque cookie handle and checks the live server-side session. Missing configuration, a missing cookie or an expired session gives no authenticated access. The product client requires a session and a caller access token. The Go API evaluates workspace membership, matter visibility and operation permissions on every request.
 
 Use [OIDC configuration](../src/lib/oidc/config.ts) for the server-side settings. Never expose tokens in a public environment variable, page props or client error. Use synthetic fixtures to test absent sessions, denied access, stale revisions and lost command responses.
+
+## Contract review pilot
+
+The Matter work page combines intake, mail, uploaded versions and legal assignments. Use the [backend contract](../../backend/docs/api.md#contract-review-pilot--pl01pl21). The list carries an individual tag for each assignment. Use the intake tag when splitting and the assignment tag for later changes. A stale D2 preview must be rebuilt. Disabled Matters retain authorized read access.
+
+The route `/review-packages/[packageId]` sits outside the authenticated Matter layout. It resolves a session through server actions, loads only the restricted package and streams separately authorized file requests. The page rechecks access on focus and periodically. A denied read clears the draft. The package link alone grants no access. Staff share the link manually. The application sends no email.
+
+Use separate synthetic identities for OWNER, appointed approvers, editor, independent reviewer and checker. The demo browser test covers denied access. Run the signed-in journey separately before approving a pilot.

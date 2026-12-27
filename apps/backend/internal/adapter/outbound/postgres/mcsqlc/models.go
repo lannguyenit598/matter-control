@@ -58,6 +58,53 @@ type Assessment struct {
 	Claimant          string
 }
 
+type AssignmentAnnex struct {
+	MatterID     string
+	AssignmentID string
+	Revision     int64
+	VersionID    string
+}
+
+type AssignmentAppointment struct {
+	MatterID           string
+	AssignmentID       string
+	Revision           int64
+	Gate               string
+	Delegate           pgtype.UUID
+	Reason             string
+	WorkspaceRevision  int64
+	MembershipRevision int64
+}
+
+type AssignmentApproval struct {
+	MatterID            string
+	AssignmentID        string
+	Revision            int64
+	BriefRevision       int64
+	AppointmentRevision int64
+}
+
+type AssignmentBrief struct {
+	MatterID     string
+	AssignmentID string
+	Revision     int64
+	Facts        []byte
+	OriginalID   string
+	MainID       string
+}
+
+type AssignmentRevision struct {
+	MatterID     string
+	AssignmentID string
+	Revision     int64
+	Operation    string
+	Title        string
+	OwnerID      string
+	DueAt        time.Time
+	ActorID      string
+	RecordedAt   time.Time
+}
+
 type CommandReceipt struct {
 	ActorID        string
 	IdempotencyKey string
@@ -94,6 +141,102 @@ type ContextRecord struct {
 	CreatedBy    string
 	CreatedAt    time.Time
 	Revision     int64
+}
+
+type ContractCheckFile struct {
+	MatterID     string
+	AssignmentID string
+	Revision     int64
+	BeforeID     string
+	Editor       string
+	VersionID    string
+	Digest       string
+}
+
+type ContractDecision struct {
+	MatterID      string
+	AssignmentID  string
+	Revision      int64
+	IssueID       string
+	IssueRevision int64
+	Ordinal       int32
+	Choice        string
+	Terms         []byte
+}
+
+type ContractDecisionSet struct {
+	MatterID            string
+	AssignmentID        string
+	Revision            int64
+	PackageID           string
+	AppointmentRevision int64
+	ApprovalRevision    int64
+}
+
+type ContractDispatch struct {
+	MatterID      string
+	AssignmentID  string
+	Revision      int64
+	CheckRevision int64
+	Details       []byte
+}
+
+type ContractDispatchFile struct {
+	MatterID     string
+	AssignmentID string
+	Revision     int64
+	VersionID    string
+	Digest       string
+}
+
+type ContractIssue struct {
+	MatterID     string
+	AssignmentID string
+	IssueID      string
+}
+
+type ContractIssueLocation struct {
+	MatterID      string
+	AssignmentID  string
+	Revision      int64
+	Ordinal       int32
+	VersionID     pgtype.UUID
+	ReferenceText string
+	MissingOwner  pgtype.UUID
+}
+
+type ContractIssueQuestion struct {
+	MatterID     string
+	AssignmentID string
+	Revision     int64
+	Details      []byte
+}
+
+type ContractIssueRevision struct {
+	MatterID       string
+	AssignmentID   string
+	Revision       int64
+	IssueID        string
+	BriefRevision  int64
+	DependsOn      pgtype.UUID
+	DisplayNumber  string
+	Classification string
+	Proposal       []byte
+}
+
+type ContractIssueSource struct {
+	MatterID     string
+	AssignmentID string
+	Revision     int64
+	Details      []byte
+}
+
+type ContractRevisionCheck struct {
+	MatterID         string
+	AssignmentID     string
+	Revision         int64
+	DecisionRevision int64
+	Details          []byte
 }
 
 type ContractTermLine struct {
@@ -361,6 +504,18 @@ type IntakeRecord struct {
 	Revision     int64
 }
 
+type LegalAssignment struct {
+	ID       string
+	MatterID string
+	SplitID  string
+}
+
+type LegalSplit struct {
+	ID       string
+	MatterID string
+	IntakeID string
+}
+
 type MailMessage struct {
 	ID         string
 	MatterID   string
@@ -515,6 +670,34 @@ type ReviewGridVersion struct {
 	MatterID  string
 	VersionID string
 	Position  int32
+}
+
+type ReviewPackage struct {
+	ID                string
+	MatterID          string
+	AssignmentID      string
+	Revision          int64
+	Reviewer          string
+	WorkspaceRevision int64
+	ApprovalRevision  int64
+	Inputs            []byte
+	Reason            string
+}
+
+type ReviewPackageFile struct {
+	MatterID     string
+	AssignmentID string
+	PackageID    string
+	VersionID    string
+}
+
+type ReviewPackageOutcome struct {
+	MatterID     string
+	AssignmentID string
+	Revision     int64
+	PackageID    string
+	Status       string
+	Result       []byte
 }
 
 type ReviewQuestion struct {

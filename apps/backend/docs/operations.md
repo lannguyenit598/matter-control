@@ -75,3 +75,7 @@ Apply the new notification acknowledgement migration before serving the updated 
 Existing `notification_seen` timestamps cannot reconstruct which items were actually read. No historical acknowledgement keys are invented: current reminders start unread once after upgrade. Refresh stale clients; their legacy empty seen request is a safe no-op. New clients require `seenKey` and `seen` from the updated backend. Coordinate the backend/frontend rollout; do not use a timestamp fallback.
 
 Acknowledgement keys accumulate when the user explicitly marks a digest seen. This candidate introduces no automatic deletion/expiry or retention policy, because expiry would make old reminders unread again. Growth and a retention decision remain operational follow-up; no storage-cost or production-capacity claim is made. Apply only to a permitted fixture/deployment; source tests alone do not prove migration/runtime readiness.
+
+## Standard contract review pilot
+
+Keep `MC_CONTRACT_REVIEW_MATTERS` empty by default. For local synthetic data only, supply exact comma-separated lowercase Matter UUIDs and restart the API. Invalid entries prevent startup. Clear the list and restart to stop assignment writes. Existing evidence remains readable under normal permissions and a split intake stays converted. The pilot adds no AI provider, Word execution or external mail delivery. Preserve all versions and database history when disabling it.

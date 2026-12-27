@@ -38,6 +38,7 @@ export const createIntakeInputSchema = z.object({
   title: z.string().trim().min(1).max(300),
   requestText: z.string().trim().max(10000).optional().catch(''),
   requester: z.string().trim().max(200).optional().catch(''),
+  attachments: z.array(idSchema).max(100).optional(),
   receivedAt: z.string().optional().catch(undefined),
 })
 

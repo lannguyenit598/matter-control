@@ -49,6 +49,8 @@ func (f fakeResolver) Resolve(_ context.Context, issuer, subject string) (string
 }
 
 type env struct {
+	pilot    string
+	reviewer string
 	t        *testing.T
 	h        http.Handler
 	verifier *fakeVerifier
@@ -69,36 +71,40 @@ func newEnvSized(t *testing.T, maxUpload int64, localDirectory ...bool) *env {
 	n := 0
 	store := mattercontrol.NewMemoryStore(func() time.Time { n++; return base.Add(time.Duration(n) * time.Second) })
 	world := mattercontrol.NewMemoryWorld(store)
-	e := &env{t: t, world: world, objs: mattercontrol.NewMemoryObjects(), verifier: &fakeVerifier{tokens: map[string]string{"t-alice": "s-alice", "t-bob": "s-bob", "t-carol": "s-carol", "t-ghost": "s-ghost"}}}
+	e := &env{t: t, world: world, objs: mattercontrol.NewMemoryObjects(), verifier: &fakeVerifier{tokens: map[string]string{"t-alice": "s-alice", "t-bob": "s-bob", "t-carol": "s-carol", "t-ghost": "s-ghost", "t-reviewer": "s-reviewer"}}}
 	res := fakeResolver{}
-	for name, dst := range map[string]*string{"alice": &e.alice, "bob": &e.bob, "carol": &e.carol} {
+	for name, dst := range map[string]*string{"alice": &e.alice, "bob": &e.bob, "carol": &e.carol, "reviewer": &e.reviewer} {
 		*dst = uuid.Must(uuid.NewV7()).String()
 		world.AddUser(matter.ActorID(*dst))
 		res["s-"+name] = *dst
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	ids := system.RecordIDv7{}
+	work := service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{})
+	evidence := service.NewEvidenceService(work, e.objs)
 	e.h = NewServer(Deps{
-		Search:               service.NewSearchService(store, NewSearchCursors("a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=", time.Now), logger),
-		LocalPeopleDirectory: len(localDirectory) > 0 && localDirectory[0],
-		Workspaces:           service.NewWorkspaceService(store, ids, logger, matter.KeyAgePolicy{}),
-		Matters:              service.NewMatterService(store, ids, logger, matter.KeyAgePolicy{}),
-		Work:                 service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{}),
-		Evidence:             service.NewEvidenceService(service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{}), e.objs),
-		Filings:              service.NewFilingService(service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{})),
-		Control:              service.NewControlService(service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{})),
-		Review:               service.NewReviewService(service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{})),
-		SavedViews:           service.NewSavedViewService(service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{})),
-		Playbooks:            service.NewPlaybookService(store, service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{}), ids),
-		Intakes:              service.NewIntakeService(service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{})),
-		Guidances:            service.NewGuidanceService(service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{})),
-		DataOps:              service.NewDataOpsService(store, ids, sheet.Codec{}),
-		DataOpsCodec:         sheet.Codec{},
-		TermSheets:           service.NewTermSheetService(service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{}), sheet.Codec{}),
-		Forms:                service.NewFormService(store, service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{}), e.objs, ids),
-		Metrics:              service.NewMetricsService(store),
-		MaxUploadBytes:       maxUpload,
-		Verifier:             e.verifier, Identities: res, Logger: logger,
+		Notifications:         service.NewNotificationService(work, evidence, emptyNotificationMarkers{}, system.Clock{}),
+		ContractReviewEnabled: func(id string) bool { return id == e.pilot },
+		Search:                service.NewSearchService(store, NewSearchCursors("a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=", time.Now), logger),
+		LocalPeopleDirectory:  len(localDirectory) > 0 && localDirectory[0],
+		Workspaces:            service.NewWorkspaceService(store, ids, logger, matter.KeyAgePolicy{}),
+		Matters:               service.NewMatterService(store, ids, logger, matter.KeyAgePolicy{}),
+		Work:                  work,
+		Evidence:              evidence,
+		Filings:               service.NewFilingService(service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{})),
+		Control:               service.NewControlService(service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{})),
+		Review:                service.NewReviewService(service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{})),
+		SavedViews:            service.NewSavedViewService(service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{})),
+		Playbooks:             service.NewPlaybookService(store, service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{}), ids),
+		Intakes:               service.NewContractIntakes(service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{}), e.objs),
+		Guidances:             service.NewGuidanceService(service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{})),
+		DataOps:               service.NewDataOpsService(store, ids, sheet.Codec{}),
+		DataOpsCodec:          sheet.Codec{},
+		TermSheets:            service.NewTermSheetService(service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{}), sheet.Codec{}),
+		Forms:                 service.NewFormService(store, service.NewWorkService(store, ids, logger, matter.KeyAgePolicy{}), e.objs, ids),
+		Metrics:               service.NewMetricsService(store),
+		MaxUploadBytes:        maxUpload,
+		Verifier:              e.verifier, Identities: res, Logger: logger,
 	})
 	return e
 }
@@ -381,4 +387,17 @@ func TestListMyWorkspaces(t *testing.T) {
 func TestAuthenticationPrecedesDecode(t *testing.T) {
 	e := newEnv(t)
 	e.expect(e.do("POST", "/api/v1/workspaces", "", key(), `{"name":`), 401, "urn:mc:unauthenticated")
+}
+
+// Only the per-user read markers are stubbed. All notification rows come from authorized views.
+type emptyNotificationMarkers struct{}
+
+func (emptyNotificationMarkers) NotificationSeen(context.Context, string) (*time.Time, error) {
+	return nil, nil
+}
+func (emptyNotificationMarkers) SeenNotificationKeys(context.Context, string, []string) ([]string, error) {
+	return nil, nil
+}
+func (emptyNotificationMarkers) SetNotificationSeen(context.Context, string, []string, time.Time) error {
+	panic("unexpected acknowledgement in read-only fixture")
 }

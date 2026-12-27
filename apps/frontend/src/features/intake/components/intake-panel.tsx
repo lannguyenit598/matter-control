@@ -16,6 +16,8 @@ import { IntentForm } from '@/components/organisms/intent-form'
 import { convertIntakeAction, createIntakeAction, declineIntakeAction } from '../actions'
 import type { IntakeRecord } from '../schemas'
 
+type SplitLink = { id: string; intakeId: string; title: string }
+
 const STATUS_LABEL: Record<IntakeRecord['status'], { en: string; vi: string }> = {
   PENDING: { en: 'Pending', vi: 'Đang chờ' },
   CONVERTED: { en: 'Converted to work', vi: 'Đã chuyển thành công việc' },
@@ -28,6 +30,8 @@ const STATUS_LABEL: Record<IntakeRecord['status'], { en: string; vi: string }> =
  * is receipted and atomic; it never executes or verifies the work it creates.
  */
 export function IntakePanel({
+  sources = [],
+  assignments = [],
   matterId,
   records,
   members,
@@ -35,6 +39,8 @@ export function IntakePanel({
 }: {
   matterId: string
   records: IntakeRecord[]
+  assignments?: SplitLink[]
+  sources?: { value: string; label: string }[]
   members: { value: string; label: string }[]
   canTriage: boolean
 }) {
@@ -57,6 +63,7 @@ export function IntakePanel({
               key={r.id}
               matterId={matterId}
               record={r}
+              assignments={assignments.filter((a) => a.intakeId === r.id)}
               members={members}
               canTriage={canTriage}
             />
@@ -82,6 +89,8 @@ export function IntakePanel({
                 title: v.title ?? '',
                 requestText: v.requestText ?? '',
                 requester: v.requester ?? '',
+                attachments: v.attachments?.split(',').filter(Boolean),
+                receivedAt: v.receivedAt ? new Date(v.receivedAt).toISOString() : undefined,
               })
             }
           >
@@ -111,6 +120,28 @@ export function IntakePanel({
                 >
                   {(c) => <Input name="requester" maxLength={200} autoComplete="off" {...c} />}
                 </FormField>
+                <label>
+                  <LocalizedText
+                    en="Received at (local time)"
+                    vi="Thời gian nhận (giờ địa phương)"
+                  />
+                  <Input type="datetime-local" name="receivedAt" />
+                </label>
+                {sources.length > 0 && (
+                  <fieldset className="grid gap-2">
+                    <legend>
+                      <LocalizedText
+                        en="Original email and file versions"
+                        vi="Email gốc và phiên bản tệp"
+                      />
+                    </legend>
+                    {sources.map((s) => (
+                      <label key={s.value}>
+                        <input type="checkbox" name="attachments" value={s.value} /> {s.label}
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
               </>
             )}
           </IntentForm>
@@ -121,6 +152,7 @@ export function IntakePanel({
 }
 
 function IntakeRow({
+  assignments,
   matterId,
   record,
   members,
@@ -128,6 +160,7 @@ function IntakeRow({
 }: {
   matterId: string
   record: IntakeRecord
+  assignments: SplitLink[]
   members: { value: string; label: string }[]
   canTriage: boolean
 }) {
@@ -156,6 +189,15 @@ function IntakeRow({
           </>
         )}
       </p>
+      {assignments.map((a) => (
+        <Link
+          key={a.id}
+          className="text-sm underline"
+          href={`/matters/${matterId}/legal-assignments/${a.id}`}
+        >
+          {a.title}
+        </Link>
+      ))}
       {record.itemId && (
         <Link className="text-sm underline" href={`/matters/${matterId}/work/${record.itemId}`}>
           <LocalizedText en="Open the created work" vi="Mở công việc đã tạo" />

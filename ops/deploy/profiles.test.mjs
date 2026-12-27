@@ -83,7 +83,11 @@ test('migration identity is separate from the serving identity (PI-02)', async (
 
 test('profile timing and isolation invariants', async () => {
   const run = (await render('cloud-run', cloudRun))['service.yaml']
-  assert.match(run, /timeoutSeconds: 75/) // >= transfer timeout 60 s
+  const platform = Number(run.match(/^\s*timeoutSeconds:\s*(\d+)\s*$/m)?.[1])
+  const seconds = name => Number(run.match(new RegExp(name + ', value: (\\d+)s'))?.[1])
+  // The API gives the longer operation five additional seconds to write its response.
+  const writeTimeout = Math.max(seconds('MC_REQUEST_TIMEOUT'), seconds('MC_TRANSFER_TIMEOUT')) + 5
+  assert.ok(platform > writeTimeout, 'Cloud Run must allow the full API write timeout')
   assert.match(run, /MC_SHUTDOWN_TIMEOUT, value: 8s/) // < 10 s SIGTERM grace
   assert.match(run, /MC_OBJECT_BACKEND, value: r2/)
   assert.match(run, /MC_OIDC_CACHE_TTL, value: 30s/) // ADR-004 decision 4

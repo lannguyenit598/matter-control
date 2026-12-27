@@ -249,6 +249,7 @@ type ReviewQueueQuery struct {
 
 // EvidenceService defines the W3 use cases.
 type EvidenceService interface {
+	ReviewPackageService
 	// ReviewQueue lists claims the caller, as a designated independent verifier, could assess now.
 	ReviewQueue(ctx context.Context, q ReviewQueueQuery) (matter.ReviewQueue, error)
 	CreateDocument(ctx context.Context, cmd CreateDocumentCmd) (matter.CreatedResult, error)

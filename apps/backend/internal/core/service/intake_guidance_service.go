@@ -20,7 +20,14 @@ import (
 
 // ---------- Intake ----------
 
-type Intakes struct{ w *WorkService }
+type Intakes struct {
+	w       *WorkService
+	objects port.ObjectStore
+}
+
+func NewContractIntakes(w *WorkService, objects port.ObjectStore) *Intakes {
+	return &Intakes{w: w, objects: objects}
+}
 
 func NewIntakeService(w *WorkService) *Intakes { return &Intakes{w: w} }
 

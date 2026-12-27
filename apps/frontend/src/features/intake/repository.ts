@@ -25,6 +25,7 @@ export const intakeRepository = {
         requestText: input.requestText ?? '',
         requester: input.requester ?? '',
         receivedAt: input.receivedAt,
+        attachments: input.attachments,
       },
       idempotencyKey: input.idempotencyKey,
       schema: z.object({ id: z.string(), kind: z.string(), seq: z.number() }),

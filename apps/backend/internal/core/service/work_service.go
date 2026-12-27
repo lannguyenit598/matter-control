@@ -1437,3 +1437,26 @@ func (s *WorkService) matterDeny(ctx context.Context, tx port.MatterTx, tCmd tim
 	}
 	return err
 }
+
+// executeReview is scoped to one bound package. It never resolves a general Matter graph.
+func (s *WorkService) executeReview(ctx context.Context, actor matter.ActorID, p matter.ReviewPackage, body func(*workEnv, matter.ReviewPackage) error) error {
+	return s.store.Execute(ctx, matter.MatterID(p.MatterID), func(tx port.MatterTx) error {
+		h := tx.Matter()
+		current, err := authorizeReview(ctx, tx, h, actor, p.ID)
+		if err != nil {
+			return err
+		}
+		if h.BoundaryDueAt(tx.TCmd()) {
+			return matter.ErrBoundaryDue
+		}
+		events, ok := tx.(port.WorkGraphTx)
+		if !ok {
+			return port.ErrUnavailable
+		}
+		env := &workEnv{tx: tx, g: events, actor: actor, header: h, tCmd: tx.TCmd(), ids: s.ids, seq: h.EventSeq}
+		if err := body(env, current); err != nil {
+			return err
+		}
+		return tx.CompleteMatter(ctx, env.seq, env.tCmd)
+	})
+}

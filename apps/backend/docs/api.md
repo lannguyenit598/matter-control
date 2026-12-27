@@ -177,3 +177,27 @@ See [the shared contract](../../../docs/implementation/p0-zcode-execution/local-
 - Workspace members can list and download templates. Only a workspace OWNER can register a new DOCX. A replay returns the same template ID with the current family `latest` flag.
 - Matter form creation takes `formCode` in the JSON body. Reads and updates take it in the query. PATCH replaces the field map and requires the strong tag from the read. A render uses saved values and produces a document version.
 - Workspace metrics use the RFC 3339 interval `(from, until]` up to 366 days. Verified assessments and review turnaround exclude revoked and superseded decisions. The verified Requirement count reflects current state.
+
+## Contract review pilot · PL01–PL21
+
+All paths below follow `/api/v1`. Only allowlisted synthetic Matters accept commands. A disabled pilot hides package access and rejects new writes. Authorized OWNER and EDITOR users retain assignment history. See [operations](operations.md).
+
+| Method and path | Contract |
+| --- | --- |
+| GET `/matters/{id}/legal-assignments` | Returns enabled, actor, version sources and assignments with histories, current approval state and individual strong tags. |
+| GET `/matters/{id}/legal-assignments/{assignmentId}` | Returns one representation with an ETag. |
+| POST `/matters/{id}/intake/{intakeId}/assignments` | Splits a pending request once. Supply the intake tag and an assignments array of title, owner and dueAt. The result identifies the split. |
+| POST `/matters/{id}/legal-assignments/{assignmentId}/{operation}` | Supply the assignment tag and one strict JSON command. |
+| GET `/review-packages/{packageId}` | The named reviewer receives the neutral brief and approved input files only. |
+| GET `/review-packages/{packageId}/files/{versionId}` | A pinned file with authorization checks around each read. |
+| POST `/review-packages/{packageId}/{operation}` | Use the package tag for submit or exposed. Closing a grant removes access, including subsequent retries. |
+
+Assignment operations are grouped by stage.
+
+- Intake and D1 use `plan`, `brief`, `appoint` and `approve`. OWNER assigns D1 and D2 separately. An empty delegate revokes the selected gate.
+- Issue handling uses `issue`, `confirm-source` and `answer`. Confirmation records the acting human.
+- Independent review uses `grant`, `revoke` and `compare`. Register each reviewer-only finding as a new issue before linking it. Author-only positions require a recheck and reason. `decide` requires one row per issue including deferred rows. The transaction accepts or rejects the entire set.
+- Revision checks use `inspect` and `verify`. The checker must be distinct from each editor.
+- Dispatch uses `preflight`, `approve-dispatch`, `sent` and `discrepancy`. Only OWNER may approve D3. Record the actual channel, sentAt and reason with the envelope. An authorized send must occur at or after its linked D3 revision. Report any earlier send as a discrepancy. Recording the first external send triggers no mail delivery.
+
+Writes use a UUIDv7 Idempotency-Key and a strong If-Match. Successful commands return 201 with id, kind and seq. Keep the original body, key and tag after a lost response. A permitted replay returns the original result with Idempotent-Replayed set to true. Access is checked again. Expect 428 for missing preconditions, 412 for stale revisions, 422 for key reuse with changed payload, 409 for business conflicts, 403 for disallowed operations and 404 for hidden resources. After a conflict reload before submitting a new intent.

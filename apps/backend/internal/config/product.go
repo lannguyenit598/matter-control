@@ -7,17 +7,20 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // ProductConfig configures `mcapi`, the MatterControl product API. It is a separate
 // binary with its own MC_* variables so the native User API configuration stays untouched.
 type ProductConfig struct {
-	HTTPAddr        string
-	LogLevel        slog.Level
-	RequestTimeout  time.Duration
-	TransferTimeout time.Duration
-	ShutdownDelay   time.Duration
-	ShutdownTimeout time.Duration
+	ContractReviewMatters []string
+	HTTPAddr              string
+	LogLevel              slog.Level
+	RequestTimeout        time.Duration
+	TransferTimeout       time.Duration
+	ShutdownDelay         time.Duration
+	ShutdownTimeout       time.Duration
 
 	// DatabaseURL is the PRODUCT database. Never point it at a native userapi database.
 	DatabaseURL string
@@ -170,6 +173,17 @@ func LoadProduct(lookup func(string) (string, bool)) (ProductConfig, error) {
 			// The token check carries a signed client assertion and bearer tokens: plain http is
 			// acceptable only to a process on this machine (local development).
 			p.fail("%s: must use https unless the host is loopback", key)
+		}
+	}
+	if value := strings.TrimSpace(p.str("MC_CONTRACT_REVIEW_MATTERS", "")); value != "" {
+		for _, id := range strings.Split(value, ",") {
+			id = strings.TrimSpace(id)
+			parsed, err := uuid.Parse(id)
+			if err != nil || parsed == uuid.Nil || parsed.String() != id {
+				p.fail("MC_CONTRACT_REVIEW_MATTERS: expected canonical Matter UUIDs")
+				break
+			}
+			cfg.ContractReviewMatters = append(cfg.ContractReviewMatters, id)
 		}
 	}
 	if len(p.errs) > 0 {

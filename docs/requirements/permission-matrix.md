@@ -38,3 +38,9 @@ Revocation: pending view/export/download/bulk commands must recheck current righ
 Sensitive denial: externally indistinguishable inaccessible/nonexistent record response; no title, file name, external-party label, document count or legal details in failure. Operational reason visible only to authorized actors; denied access recorded in restricted security audit. Prevent self-grant by request fields/import; workspace identifiers and nested relation IDs are validated, not trusted.
 
 Acceptance: AC-118, AC-134/135/140/147/149/158. No demo login, static matrix or hidden button proves enforcement; backend and all retrieval paths require later negative tests.
+
+## Standard contract pilot (PL01–21, N01, T06)
+
+An active OWNER or EDITOR in both the ordinary Matter access check and active Workspace may prepare work. The Matter OWNER appoints or revokes an active Matter OWNER or EDITOR separately per assignment and D1/D2. Only the current appointee can confirm that gate. Only an active Matter OWNER may confirm D3. Recheck both membership revisions on use. Rejoining never restores an appointment.
+
+An OWNER-issued package grant permits only the designated neutral package and the recipient's own response during its current round. Require active matching Workspace membership, no past or present ordinary Matter membership, no exposure and confirmed independence. Deny unknown, stale, revoked or submitted packages. No ordinary Matter access, draft, listing, notification or export rights derive from this grant. Ordinary access rules remain unchanged.

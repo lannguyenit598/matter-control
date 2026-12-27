@@ -20,6 +20,9 @@ class RestoreVerificationTests(unittest.TestCase):
         }
         self.summary = {
             "census": "IDENTICAL",
+            "source_access": "DISABLED",
+            "object_archive": "VERIFIED",
+            "contract_send": "VERIFIED",
             "objects": "IDENTICAL",
             "marker_in_source": "1",
             "marker_in_restore": "0",
@@ -32,6 +35,12 @@ class RestoreVerificationTests(unittest.TestCase):
                 "truncated": {"exit": 1, "tables_left": 0},
             },
         }
+
+    def test_live_source_or_missing_contract_proof_is_not_a_rehearsal(self):
+        for field in ("source_access", "object_archive", "contract_send"):
+            incomplete = dict(self.summary)
+            del incomplete[field]
+            self.assertTrue(summary_errors(incomplete))
 
     def test_identical_boundary_readback_passes(self):
         self.assertTrue(compare_readback(self.readback, copy.deepcopy(self.readback))[0])

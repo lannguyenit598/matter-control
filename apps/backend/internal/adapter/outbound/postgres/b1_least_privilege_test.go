@@ -119,8 +119,29 @@ func b1ProfileSQL() []string {
 var (
 	// Append-only legal history: read/append only — no UPDATE, no DELETE, ever.
 	b1AppendOnlyTables = map[string]bool{
-		"domain_events": true, "command_receipts": true, "command_receipt_matters": true,
-		"security_audit_events": true,
+		"contract_dispatches":      true,
+		"contract_dispatch_files":  true,
+		"contract_revision_checks": true,
+		"contract_check_files":     true,
+		"contract_decision_sets":   true,
+		"contract_decisions":       true,
+		"review_packages":          true,
+		"review_package_files":     true,
+		"review_package_outcomes":  true,
+		"contract_issues":          true,
+		"contract_issue_revisions": true,
+		"contract_issue_locations": true,
+		"contract_issue_sources":   true,
+		"contract_issue_questions": true,
+		"domain_events":            true, "command_receipts": true, "command_receipt_matters": true,
+		"security_audit_events":   true,
+		"legal_splits":            true,
+		"legal_assignments":       true,
+		"assignment_revisions":    true,
+		"assignment_briefs":       true,
+		"assignment_annexes":      true,
+		"assignment_appointments": true,
+		"assignment_approvals":    true,
 	}
 	// Mail capture envelopes (migration 0019) and form-automation template registry rows
 	// (migration 0020) are append-only capture aids: an envelope is written once by the intake
@@ -628,6 +649,7 @@ func TestB1LeastPrivilegeProfile(t *testing.T) {
 		mattercontrol.Suite(t, newRuntimeBundle)
 		mattercontrol.SuiteW4(t, newRuntimeBundle)
 		mattercontrol.SuiteReview(t, newRuntimeBundle)
+		mattercontrol.SuiteIntakeGuidance(t, newRuntimeBundle)
 		mattercontrol.SuiteTermSheets(t, newRuntimeBundle)
 		mattercontrol.SuiteSearch(t, newRuntimeBundle, func(b mattercontrol.Bundle) port.SearchStore {
 			return b.Store.(*faultCapableStore).inner

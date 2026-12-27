@@ -1,6 +1,18 @@
 # Implementation and Task Board
 
-Step 01 documentation is complete. Step 02 architecture/feasibility is assigned; no full product implementation is authorized.
+## Current assignments · 2026-12-27
+
+Under the [Product Owner’s direction](../../AGENTS.md), Codex owns every open and future task, including all outstanding work from earlier boards and review packets. Former owner names identify historical contributions. The Product Owner retains approval decisions. A Codex reviewer independent of the author must record the verdict where independent verification is required.
+
+| Work | Owner | Status | Acceptance and evidence |
+| --- | --- | --- | --- |
+| MC-BA-LEGAL-02 · P0 · PL01–PL21 · 7.3 | Codex | DONE (local) | [Signed-in browser exercise](../testing/contract-review-pilot.md) with six synthetic accounts |
+| MC-BA-LEGAL-02 · P0 · PL01–PL21 · 7.5 | Codex | DONE (local) | [OpenSpec checklist](../../openspec/changes/add-contract-review-workflow/tasks.md) and [test evidence](../testing/contract-review-pilot.md). Independent Codex reviewer `qa75` confirmed LOCAL PASS for T01–T15, N01–N09 and AC-161–163 after four findings were resolved. All 37 local tasks are complete. |
+| P0 production readiness | Codex | Pending verification | Live ZITADEL, R2 and recovery evidence remain open. Production requires a separate decision. |
+
+## Historical Step 00–02 board
+
+The following entries describe the earlier planning baseline. Current ownership applies to every unfinished item.
 
 | Task | Owner | Priority | Status | Dependency | Reviewer |
 |---|---|---|---|---|---|

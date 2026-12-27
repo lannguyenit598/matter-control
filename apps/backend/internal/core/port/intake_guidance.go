@@ -141,6 +141,9 @@ type GuidanceTx interface {
 
 // IntakeService defines the intake use cases.
 type IntakeService interface {
+	AssignmentSources(context.Context, ListIntakeQuery) ([]matter.DocumentVersion, error)
+	ListAssignments(context.Context, ListIntakeQuery) ([]matter.LegalAssignment, error)
+	ChangeAssignment(context.Context, AssignmentCmd) (matter.CreatedResult, error)
 	ListIntake(ctx context.Context, q ListIntakeQuery) ([]matter.IntakeRecord, error)
 	GetIntake(ctx context.Context, q GetIntakeQuery) (matter.IntakeRecord, error)
 	CreateIntake(ctx context.Context, cmd CreateIntakeCmd) (matter.CreatedResult, error)

@@ -79,6 +79,8 @@ gotest readback MC_RESTORE_DSN="$SRC_DSN" MC_RESTORE_OBJECTS="$SRC_OBJ" MC_RESTO
 
 # ---- backup -----------------------------------------------------------------------------------
 t0=$(now)
+tar -C "$SRC_OBJ" -cf "$WORK/objects.tar" .
+shasum -a 256 "$WORK/objects.tar" | cut -d' ' -f1 > "$OUT/objects-archive.sha256"
 docker exec "$SRC_C" pg_dump -U "$SRC_USER" -d "$SRC_DB" -Fc -f /tmp/rr-${STAMP}.dump
 docker cp "$SRC_C:/tmp/rr-${STAMP}.dump" "$WORK/rr.dump"; docker exec "$SRC_C" rm -f /tmp/rr-${STAMP}.dump
 t1=$(now)
@@ -93,10 +95,23 @@ docker exec "$DST_C" pg_restore -l /tmp/rr-${STAMP}.dump | grep -c 'TABLE DATA' 
 gotest marker MC_RESTORE_SRC_DSN="$SRC_DSN" MC_RESTORE_SRC_OBJECTS="$SRC_OBJ" > "$WORK/marker.log" || { tail -10 "$WORK/marker.log"; exit 1; }
 MARKER_SRC="$(psql_src "$SRC_DB" -c "select count(*) from workspaces where name = 'POST-BOUNDARY-MARKER'")"
 
+# Seal only the newly seeded disposable source. Restoration uses exclusively the two archives.
+psql_src postgres -c "ALTER DATABASE $SRC_DB WITH ALLOW_CONNECTIONS false" >/dev/null
+if psql_src "$SRC_DB" -c 'select 1' >/dev/null 2>&1; then echo "source still accessible" >&2; exit 1; fi
+mv "$SRC_OBJ" "$WORK/sealed-source"
+chmod 000 "$WORK/sealed-source"
+trap 'chmod 700 "$WORK/sealed-source"' EXIT
+[ ! -e "$SRC_OBJ" ] || exit 1
+[ "$(shasum -a 256 "$WORK/objects.tar" | cut -d' ' -f1)" = "$(cat "$OUT/objects-archive.sha256")" ] || exit 1
+log "source access disabled and independent object archive verified"
+
 # ---- restore into the fresh target ------------------------------------------------------------
 t0=$(now)
 docker exec "$DST_C" pg_restore -U "$DST_USER" -d "$DST_DB" --exit-on-error --single-transaction --no-owner /tmp/rr-${STAMP}.dump
-cp -Rn "$SRC_OBJ" "$DST_OBJ"; chmod -R go-rwx "$DST_OBJ"
+mkdir -m 700 "$DST_OBJ"
+tar -C "$DST_OBJ" -xf "$WORK/objects.tar"
+chmod -R go-rwx "$DST_OBJ"
+[ "$(psql_dst "$DST_DB" -c "SELECT count(*) FROM assignment_revisions WHERE operation='sent'")" -gt 0 ] || { echo 'missing recorded dispatch' >&2; exit 1; }
 t1=$(now); RESTORE_S="$(dur $t0 $t1)"; log "restore done in ${RESTORE_S}s"
 census psql_dst "$DST_DB" "$OUT/census-restored.tsv"
 objcensus "$DST_OBJ" "$OUT/objects-restored.txt"
@@ -168,6 +183,7 @@ json.dump({
  "stamp":"$STAMP","source":{"container":"$SRC_C","database":"$SRC_DB"},"target":{"container":"$DST_C","database":"$DST_DB"},
  "boundary":"$BOUNDARY","backup_seconds":$BACKUP_S,"restore_seconds":$RESTORE_S,
  "archive_bytes":int(open(out+"/archive.bytes").read()),"archive_sha256":open(out+"/archive.sha256").read().strip(),
+ "source_access":"DISABLED","object_archive":"VERIFIED","contract_send":"VERIFIED",
  "census":"$CENSUS","objects":"$OBJECTS","marker_in_source":"$MARKER_SRC","marker_in_restore":"$MARKER_DST",
  "readback_restored_vs_source":"$READBACK","readback_after_restart":"$RESTART",
  "altered_object_readback_exit":$ALT,"missing_object":"$MISSDIFF",

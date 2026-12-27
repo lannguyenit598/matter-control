@@ -28,6 +28,29 @@ GRANT SELECT, INSERT ON mcapp.security_audit_events TO mc_runtime;
 -- receipt and never updated or deleted; the raw bytes live on the immutable document version.
 GRANT SELECT, INSERT ON mcapp.mail_messages TO mc_runtime;
 
+-- Contract review pilot. Assignment changes are new revision rows.
+GRANT SELECT, INSERT ON mcapp.contract_issues TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.contract_issue_revisions TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.contract_issue_locations TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.contract_issue_sources TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.contract_issue_questions TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.review_packages TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.review_package_files TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.review_package_outcomes TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.contract_decision_sets TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.contract_decisions TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.contract_revision_checks TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.contract_check_files TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.contract_dispatches TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.contract_dispatch_files TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.legal_splits TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.legal_assignments TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.assignment_revisions TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.assignment_briefs TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.assignment_annexes TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.assignment_appointments TO mc_runtime;
+GRANT SELECT, INSERT ON mcapp.assignment_approvals TO mc_runtime;
+
 -- Append-only registry row (migration 0020): a registered official form template is written
 -- once by the OWNER upload receipt and never updated; a newer file for the same form family is
 -- a new row and the newest one of a family is that family's current template.

@@ -15,6 +15,7 @@ import (
 
 // SeedRestoreFixture creates content-bearing documents and a second, inaccessible matter.
 func SeedRestoreFixture(t *testing.T, newBundle Factory) {
+	assignmentContract(t, newBundle)
 	t.Helper()
 	e := newW2Env(t, newBundle)
 	e.ensureReviewer()

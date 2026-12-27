@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -207,7 +208,7 @@ func newProductServices(store *postgres.MatterStore, objects port.ObjectStore, l
 		SavedViews:    service.NewSavedViewService(work),
 		Playbooks:     service.NewPlaybookService(store, work, ids),
 		TermSheets:    service.NewTermSheetService(work, sheet.Codec{}),
-		Intakes:       service.NewIntakeService(work),
+		Intakes:       service.NewContractIntakes(work, objects),
 		Guidances:     service.NewGuidanceService(work),
 		Notifications: service.NewNotificationService(work, evidence, store, system.Clock{}),
 		Mail:          service.NewMailService(work, objects, ids),
@@ -232,7 +233,7 @@ func newProductHTTPServer(lc fx.Lifecycle, cfg config.ProductConfig, logger *slo
 	}
 	e := productapi.NewServer(productapi.Deps{
 		Search:     service.NewSearchService(postgres.NewMatterStore(pool), searchCursors, logger),
-		Workspaces: ws, Matters: ms, Work: work, Evidence: evidence, Filings: filings, Control: control, Review: review, SavedViews: savedViews, Playbooks: playbooks, TermSheets: termSheets, Intakes: intakes, Guidances: guidances, Notifications: notifications, Mail: mail, Forms: forms, Metrics: metrics, DataOps: dataOps, DataOpsCodec: sheet.Codec{}, MaxUploadBytes: cfg.MaxUploadBytes, Verifier: verifier, Identities: ids, Logger: logger,
+		Workspaces: ws, Matters: ms, Work: work, Evidence: evidence, Filings: filings, Control: control, Review: review, SavedViews: savedViews, Playbooks: playbooks, TermSheets: termSheets, Intakes: intakes, ContractReviewEnabled: func(id string) bool { return slices.Contains(cfg.ContractReviewMatters, id) }, Guidances: guidances, Notifications: notifications, Mail: mail, Forms: forms, Metrics: metrics, DataOps: dataOps, DataOpsCodec: sheet.Codec{}, MaxUploadBytes: cfg.MaxUploadBytes, Verifier: verifier, Identities: ids, Logger: logger,
 		Ready:                readiness(&draining, pool.Ping),
 		RequestTimeout:       cfg.RequestTimeout,
 		TransferTimeout:      cfg.TransferTimeout,

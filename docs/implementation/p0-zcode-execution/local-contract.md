@@ -357,3 +357,13 @@ Keys change with the notification identity/kind or due instant (UTC-normalized),
 Mail capture remains a receipted raw-byte `.eml` upload through `POST /api/v1/matters/{id}/mail-intake` and an authorized envelope list at `GET /api/v1/matters/{id}/mail`. `sentAt` may be null for an absent/unparseable Date; the frontend labels its absence instead of substituting capture time. Browser upload uses the same-origin multipart BFF directly, avoiding the Server Action body limit. The configured backend default and UI maximum are 25 MiB (26,214,400 bytes); a lower backend cap still takes precedence. Lost/unusable replies retain the same request key for explicit retry.
 
 These source/unit-tested candidate contracts do not certify live PostgreSQL/IdP/browser behavior; consult the fix task's verification return for executed and blocked gates.
+
+## Local Codex extension · add-contract-review-workflow
+
+PL01–PL21 use the [product HTTP contract](../../../apps/backend/docs/api.md#contract-review-pilot--pl01pl21) and migrations 0022–0027. Apply the B1 runtime grants with the schema. Keep MC_CONTRACT_REVIEW_MATTERS empty outside approved local fixtures.
+
+A split consumes the existing PENDING intake and records CONVERTED with a null item ID. The unique split relation identifies the resulting assignments. The existing conversion and decline paths reject consumed intake. Neither an assignment nor its approvals create proof of an existing Requirement or Action.
+
+Check current membership generations and per-assignment D1 and D2 appointments on commands. D3 belongs to OWNER. The independent package has a separate authorization path. It confers no ordinary Matter role. A change to the assignment invalidates an outstanding grant. A reviewer with earlier ordinary access is ineligible. Keep review text out of general event metadata.
+
+Retain original bytes, append revisions, and require manual Word edits and human checks. Clear the allowlist and restart to stop writes without removing historical evidence. See the [local evidence and remaining gates](../../testing/contract-review-pilot.md).

@@ -203,3 +203,20 @@ func TestLoadProduct_R2NeedsNoDirectoryButEverySetting(t *testing.T) {
 		t.Error("an unknown backend must be refused, not fall back to the local disk")
 	}
 }
+
+func TestContractReviewPilot(t *testing.T) {
+	v := validProduct()
+	c, err := config.LoadProduct(env(v))
+	if err != nil || len(c.ContractReviewMatters) != 0 {
+		t.Fatal("pilot must default off")
+	}
+	v["MC_CONTRACT_REVIEW_MATTERS"] = "*"
+	if _, err := config.LoadProduct(env(v)); err == nil {
+		t.Fatal("wildcard accepted")
+	}
+	v["MC_CONTRACT_REVIEW_MATTERS"] = "018e8846-caee-7c9a-90ce-9a07251b66e1"
+	c, err = config.LoadProduct(env(v))
+	if err != nil || len(c.ContractReviewMatters) != 1 {
+		t.Fatalf("pilot: %v", err)
+	}
+}

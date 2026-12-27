@@ -14,6 +14,8 @@ import { WorkFilters } from '@/features/work/components/work-filters'
 import { SavedViews } from '@/features/work/components/saved-views'
 import { ApplyPlaybook } from '@/features/playbooks/components/apply-playbook'
 import { playbookRevisionOptions } from '@/features/playbooks/components/options'
+import { assignmentData, assignmentMembers } from '../assignment-data'
+import { AssignmentPanel } from '@/features/legal-assignments/components/assignment-panel'
 import { IntakePanel } from '@/features/intake/components/intake-panel'
 import { intakeRepository } from '@/features/intake/repository'
 import { GuidancePanel } from '@/features/guidance/components/guidance-panel'
@@ -86,9 +88,12 @@ async function Work({
           )
         : []
     // Intake and guidance are matter-scoped reads; a failure must not hide the grid.
-    const intake = await attempt(() => intakeRepository.list(matterId)).then((r) =>
-      r.ok ? r.value.items : [],
-    )
+    const [intake, assignments] = await Promise.all([
+      attempt(() => intakeRepository.list(matterId)),
+      matter.matter.callerRole === 'OWNER' || matter.matter.callerRole === 'EDITOR'
+        ? attempt(() => assignmentData(matterId))
+        : null,
+    ])
     const guidance = await attempt(() => guidanceRepository.list(matterId)).then((r) =>
       r.ok ? r.value.items : [],
     )
@@ -99,13 +104,24 @@ async function Work({
       views: views.ok ? views.value.items : [],
       playbookOptions,
       intake,
+      assignments,
       guidance,
       ...list,
     }
   })
   if (!read.ok) return <ReadFailure kind={read.kind} retryHref={here} subject="matter" />
-  const { matter, members, workstreams, page, asOf, views, playbookOptions, intake, guidance } =
-    read.value
+  const {
+    matter,
+    members,
+    workstreams,
+    page,
+    asOf,
+    views,
+    playbookOptions,
+    intake,
+    assignments,
+    guidance,
+  } = read.value
   const canEdit = matter.callerRole === 'OWNER' || matter.callerRole === 'EDITOR'
 
   const withParam = (patch: Record<string, string | undefined>) => {
@@ -162,13 +178,50 @@ async function Work({
         canSave={canEdit}
       />
       <Disclosure id="intake" title={<LocalizedText en="Intake" vi="Yêu cầu đến" />}>
-        <IntakePanel
-          matterId={matterId}
-          records={intake}
-          members={members.map((m) => ({ value: m.userId, label: m.displayName }))}
-          canTriage={canEdit}
-        />
+        {assignments?.ok && assignments.value.mailError && (
+          <ReadFailure kind={assignments.value.mailError} retryHref={here} />
+        )}
+        {intake.ok ? (
+          <IntakePanel
+            assignments={
+              assignments?.ok
+                ? assignments.value.data.items.map((a) => ({
+                    id: a.id,
+                    intakeId: a.intakeId,
+                    title: a.plan.title,
+                  }))
+                : []
+            }
+            matterId={matterId}
+            sources={
+              assignments?.ok && assignments.value.data.enabled ? assignments.value.sources : []
+            }
+            records={intake.value.items}
+            members={members.map((m) => ({ value: m.userId, label: m.displayName }))}
+            canTriage={canEdit}
+          />
+        ) : (
+          <ReadFailure kind={intake.kind} retryHref={here} />
+        )}
       </Disclosure>
+      {assignments && !assignments.ok && <ReadFailure kind={assignments.kind} retryHref={here} />}
+      {assignments?.ok &&
+        intake.ok &&
+        (assignments.value.data.enabled || assignments.value.data.items.length > 0) && (
+          <Disclosure
+            id="legal-assignments"
+            title={<LocalizedText en="Legal assignments" vi="Việc pháp lý" />}
+          >
+            <AssignmentPanel
+              matterId={matterId}
+              members={assignmentMembers(members)}
+              data={assignments.value.data}
+              sources={assignments.value.sources}
+              owner={matter.callerRole === 'OWNER'}
+              records={intake.value.items}
+            />
+          </Disclosure>
+        )}
       <Disclosure id="guidance" title={<LocalizedText en="Guidance" vi="Hướng dẫn" />}>
         <GuidancePanel
           matterId={matterId}

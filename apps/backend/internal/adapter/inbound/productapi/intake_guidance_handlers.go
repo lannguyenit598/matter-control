@@ -90,7 +90,11 @@ func (s *server) listIntake(c *echo.Context) error {
 	}
 	out := make([]intakeBody, 0, len(rs))
 	for _, r := range rs {
-		out = append(out, intakeDTO(r))
+		dto := intakeDTO(r)
+		// List rows carry the strong tag of the single-resource representation.
+		body, _ := json.Marshal(dto)
+		dto.ETag = etagOf(body)
+		out = append(out, dto)
 	}
 	n := len(out)
 	_, err = respond(c, http.StatusOK, page[intakeBody]{Items: out, Page: pageMeta{Limit: n, MaxLimit: maxPageLimit, Total: &n}}, false)

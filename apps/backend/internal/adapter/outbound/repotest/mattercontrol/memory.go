@@ -118,6 +118,7 @@ type Store struct {
 	// MC-ZCODE-TERMSHEET-01 contract term lines: typed facts per document version.
 	termLines []matter.TermLine
 	// RLF-06 + RLF-07: intake records and versioned guidance.
+	assignments   []matter.AssignmentRevision
 	intakeRecords map[matter.IntakeID]matter.IntakeRecord
 	guidanceDocs  map[matter.GuidanceDocumentID]matter.GuidanceDocument
 	guidanceRevs  map[matter.GuidanceRevisionID]matter.GuidanceRevision
@@ -302,6 +303,7 @@ func (s *Store) snapshot() *Store {
 	cp.playbookRevs = copyMap(s.playbookRevs)
 	cp.playbookInstances = append([]matter.PlaybookInstance(nil), s.playbookInstances...)
 	cp.termLines = append([]matter.TermLine(nil), s.termLines...)
+	cp.assignments = append([]matter.AssignmentRevision(nil), s.assignments...)
 	cp.intakeRecords = copyMap(s.intakeRecords)
 	cp.guidanceDocs = copyMap(s.guidanceDocs)
 	cp.guidanceRevs = copyMap(s.guidanceRevs)
@@ -416,6 +418,7 @@ func (s *Store) adopt(work *Store) {
 	s.savedViews = work.savedViews
 	s.playbooks, s.playbookRevs, s.playbookInstances = work.playbooks, work.playbookRevs, work.playbookInstances
 	s.termLines = work.termLines
+	s.assignments = work.assignments
 	s.intakeRecords, s.guidanceDocs, s.guidanceRevs = work.intakeRecords, work.guidanceDocs, work.guidanceRevs
 	s.formTemplates, s.formTemplateBytes, s.formDataRecords = work.formTemplates, work.formTemplateBytes, work.formDataRecords
 	s.reviewGrids, s.reviewAnswers, s.reviewQuestionRevs = work.reviewGrids, work.reviewAnswers, work.reviewQuestionRevs
@@ -659,7 +662,7 @@ func (w *MemoryWorld) SetWorkspaceMembership(workspace matter.WorkspaceID, actor
 	w.store.mu.Lock()
 	defer w.store.mu.Unlock()
 	w.store.wsMemberships[wsKey{workspace, actor}] = matter.WorkspaceMembership{
-		WorkspaceID: workspace, ActorID: actor, Role: role, Status: status,
+		WorkspaceID: workspace, ActorID: actor, Role: role, Status: status, Revision: w.store.wsMemberships[wsKey{workspace, actor}].Revision + 1,
 	}
 }
 
@@ -673,7 +676,7 @@ func (w *MemoryWorld) SetMatterMembership(m matter.MatterID, actor matter.ActorI
 	w.store.mu.Lock()
 	defer w.store.mu.Unlock()
 	w.store.mMemberships[mmKey{m, actor}] = matter.MatterMembership{
-		MatterID: m, ActorID: actor, Role: role, Status: status,
+		MatterID: m, ActorID: actor, Role: role, Status: status, Revision: w.store.mMemberships[mmKey{m, actor}].Revision + 1,
 	}
 }
 

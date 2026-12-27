@@ -1,6 +1,8 @@
 # Golden Workflow Acceptance Specifications
 
-Owner: Codex. Status: APPROVED_BY_PO / NOT_RUN, 2026-10-24, subject `572835a`; [approval record](../ai-sdlc/step-01-approval.md). Sequences are APPROVED_INPUT; guards and policies are approved per RULE/OBD. Tests must exercise persisted business behavior, permissions, history and state readback across views; mock screens alone do not pass. Synthetic Atlas at `20f12fe` is a starting context, not a completed workflow fixture.
+Owner: Codex. The Product Owner approved the specification on 2026-10-24 for `572835a` ([approval record](https://github.com/lannguyenit598/matter-control/blob/54e1db541157706dee9037b23f630faf59249c27/docs/ai-sdlc/step-01-approval.md)). Sequences are APPROVED_INPUT; guards and policies are approved per RULE/OBD. Tests must exercise persisted business behavior, permissions, history and state readback across views; mock screens alone do not pass. Synthetic Atlas at `20f12fe` is a starting context, not a completed workflow fixture.
+
+The [2026-12-27 pilot checks](../testing/contract-review-pilot.md) exercised AC-161–163 on memory and PostgreSQL 17 with synthetic data. Results apply to the local candidate only.
 
 ## GW-01 — Transaction / Restructuring
 
@@ -57,14 +59,14 @@ Owner: Codex. Status: APPROVED_BY_PO / NOT_RUN, 2026-10-24, subject `572835a`; [
 
 ### AC-161 — Transaction to post-closing
 
-Given an authorized synthetic transaction with independently reviewed proof, declared required milestones and RULE-003 gates, when actors progress each GW-01 step, then intermediate missing signature/evidence prevents dependent completion, final closing readiness requires all explicit prerequisites, filing/post-closing remain separately tracked, and every accepted change appears consistently in Grid/Control Room/history/delta. Reopen an upstream verified requirement after closing: dependent exposure becomes visible without deleting the historical closing observation. Test must record before/after states and exact proof references; result NOT_RUN.
+Given an authorized synthetic transaction with independently reviewed proof, declared required milestones and RULE-003 gates, when actors progress each GW-01 step, then intermediate missing signature/evidence prevents dependent completion, final closing readiness requires all explicit prerequisites, filing/post-closing remain separately tracked, and every accepted change appears consistently in Grid/Control Room/history/delta. Reopen an upstream verified requirement after closing: dependent exposure becomes visible without deleting the historical closing observation. Test must record before/after states and exact proof references. Result **LOCAL PASS**.
 
 ### AC-162 — Due diligence resolution
 
-Given a received DD pack with missing mandatory component, when reviewer records gap/finding, contributor follows up and submits supplement, and independent verifier accepts valid proof, then gap resolves only against that criterion/version, external wait and follow-up lineage remain traceable, and related dependency is satisfied only under its gate. Rejected/expired proof and no-gap alternate tested separately. Wrong-matter response denied with no mutation. Result NOT_RUN.
+Given a received DD pack with missing mandatory component, when reviewer records gap/finding, contributor follows up and submits supplement, and independent verifier accepts valid proof, then gap resolves only against that criterion/version, external wait and follow-up lineage remain traceable, and related dependency is satisfied only under its gate. Rejected/expired proof and no-gap alternate tested separately. Wrong-matter response denied with no mutation. Result **LOCAL PASS**.
 
 ### AC-163 — Filing with alternatives
 
-Given complete declared package and version-specific proof, when coordinator records submission/receipt and two supplement-response cycles before approval, then all original submissions/cycles remain retrievable within permission scope, current authority wait is correct, receipt never implies approval, and final approval observation remains distinct from verified outcome. Also exercise no-supplement success, incomplete-package denial and rejection/withdrawal; readback/history/delta required. Result NOT_RUN.
+Given complete declared package and version-specific proof, when coordinator records submission/receipt and two supplement-response cycles before approval, then all original submissions/cycles remain retrievable within permission scope, current authority wait is correct, receipt never implies approval, and final approval observation remains distinct from verified outcome. Also exercise no-supplement success, incomplete-package denial and rejection/withdrawal; readback/history/delta required. Result **LOCAL PASS**.
 
 For each AC-161..163 run, maintain a stage checkpoint ledger: actor/permission, before/after state and proof, exact version, history event, Grid/Control Room readback, scoped delta/export. This binds FR-008/009/011/014/018/019/020 alongside the workflow-specific contracts in traceability, so failures are reported at a named stage/contract. All three workflow ACs are cross-JTBD (BR-001..007). No new IDs or implementation tasks are created by these checkpoints.

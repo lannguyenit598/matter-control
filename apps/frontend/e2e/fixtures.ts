@@ -1,4 +1,15 @@
-import { test as base, expect } from '@playwright/test'
+import { test as base, expect, type Page } from '@playwright/test'
+
+export async function guardCsp(page: Page, violations: string[]) {
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (event) => {
+      console.error(`CSP violation: ${event.violatedDirective} line ${event.lineNumber}`)
+    })
+  })
+  page.on('console', (message) => {
+    if (message.text().startsWith('CSP violation')) violations.push(message.text())
+  })
+}
 
 /**
  * Import `test`/`expect` from here instead of '@playwright/test'.
@@ -9,16 +20,7 @@ export const test = base.extend<{ cspGuard: void }>({
   cspGuard: [
     async ({ page }, use) => {
       const violations: string[] = []
-      await page.addInitScript(() => {
-        document.addEventListener('securitypolicyviolation', (event) => {
-          console.error(
-            `CSP violation: ${event.violatedDirective} ${event.blockedURI} at ${event.sourceFile}:${event.lineNumber}`,
-          )
-        })
-      })
-      page.on('console', (message) => {
-        if (message.text().startsWith('CSP violation')) violations.push(message.text())
-      })
+      await guardCsp(page, violations)
       await use()
       expect(violations, 'Content-Security-Policy violations').toEqual([])
     },
